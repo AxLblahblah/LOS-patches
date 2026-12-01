@@ -1,0 +1,49 @@
+#!/system/bin/sh
+# ice Fixpack v1.0 - late_start service context
+LOG=/data/local/tmp/ice_fixpack.log
+echo "$(date) fixpack service.sh start" > $LOG
+
+# 1) mtkpower quarantine: renice 19 + pin to cpu3 (mask 0x8)
+(
+  PID=""
+  i=0
+  while [ $i -lt 60 ]; do
+    PID=$(pidof vendor.mediatek.hardware.mtkpower@1.0-service)
+    [ -n "$PID" ] && break
+    sleep 2; i=$((i+1))
+  done
+  if [ -n "$PID" ]; then
+    magiskpolicy --live "allow su * process setsched" "allow magisk * process setsched" >> $LOG 2>&1
+    renice -n 19 -p $PID >> $LOG 2>&1
+    taskset -ap 8 $PID >> $LOG 2>&1
+    echo "$(date) mtkpower quarantined pid=$PID" >> $LOG
+  else
+    echo "$(date) mtkpower not found" >> $LOG
+  fi
+) &
+
+# 2) stop vtservice linker restart loop
+(
+  sleep 20
+  magiskpolicy --live "allow su ctl_default_prop property_service set" \
+                      "allow magisk ctl_default_prop property_service set" >> $LOG 2>&1
+  stop vtservice >> $LOG 2>&1
+  echo "$(date) vtservice stop sent" >> $LOG
+) &
+
+# 3) zram rescue: re-enable swap if it came up empty
+(
+  sleep 40
+  ST=$(awk '/SwapTotal/ {print $2}' /proc/meminfo)
+  echo "$(date) zram rescue: SwapTotal=${ST:-unknown}" >> $LOG
+  if [ "$ST" = "0" ] || [ -z "$ST" ]; then
+    DSZ=$(cat /sys/block/zram0/disksize 2>/dev/null)
+    if [ -z "$DSZ" ] || [ "$DSZ" = "0" ]; then
+      echo 1006632960 > /sys/block/zram0/disksize >> $LOG 2>&1
+    fi
+    mkswap /dev/block/zram0 >> $LOG 2>&1
+    swapon /dev/block/zram0 >> $LOG 2>&1 \
+      && echo "$(date) zram rescue: swap enabled" >> $LOG \
+      || echo "$(date) zram rescue: FAILED" >> $LOG
+  fi
+) &

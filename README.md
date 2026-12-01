@@ -1,0 +1,29 @@
+# LOS-patches (Redmi A1+ / `ice`)
+
+Fix modules for **LineageOS 22.2 unofficial (by Jagatg)** on the Redmi A1+ (`ice`, MT6761).
+
+## ice Fixpack v1.0 — `ice_fixpack_v1.zip`
+
+Flashable Magisk/Kitsune module. Fixes four ROM bugs:
+
+| Bug | Fix in module |
+|---|---|
+| `vendor.mediatek.hardware.mtkpower@1.0-service` busy-spins ~1 core forever (orphaned MIUI powerd IPC server — listens on `@com.mediatek.powerhald`, no client ever connects on LOS) | Quarantine: `renice 19` + `taskset` to CPU3, applied at every boot (`service.sh` job 1). Real fix (tree-side): replace with 32-bit no-op stub like blossom's `mtkpower@1.2-service.stub` |
+| `/system/bin/vtservice` restart loop every ~5 s (`libhidltransport.so` not found — A12 prebuilt vs A15) | `stop vtservice` after boot + sepolicy rule for `ctl.stop` |
+| `vendor.drm-widevine-hal-1-4` linker loop every ~1 s (`android.hardware.drm@1.0.so` not shipped) | Ships the lib into `vendor/lib/` (pulled from Jagatg's stock dump). Restores Widevine L3 |
+| zram/swap sometimes comes up 0 KB | Rescue job: sets `disksize` (960 MiB), `mkswap`, `swapon` if `SwapTotal=0` 40 s after boot |
+
+Separately (on-device, not in module): `pm disable-user --user 0 com.mediatek.telephony` stops the `MtkTelephonyAssist` `NoSuchMethodError: getDataEnabledSettings()` crash loop that killed `com.android.phone` (calls/radio broken).
+
+### Install
+Kitsune/Magisk app → Install from storage → `ice_fixpack_v1.zip` → reboot.
+
+### Verify after reboot
+```
+cat /data/local/tmp/ice_fixpack.log     # all 3 jobs logged
+adb logcat -d | grep -c CANNOT LINK     # expect 0
+free                                    # expect Swap ~937 MB
+```
+
+### Source
+`module/` contains the unpacked module; the zip is built from it.

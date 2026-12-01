@@ -1,0 +1,6 @@
+allow su * process setsched
+allow magisk * process setsched
+allow su ctl_default_prop property_service set
+allow magisk ctl_default_prop property_service set
+allow su sysfs * *
+allow magisk sysfs * *
