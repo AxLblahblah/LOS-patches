@@ -143,6 +143,12 @@ echo "$(date) fixpack service.sh start" > $LOG
   ls -laZ /dev/ 2>> $LOG | grep -iE 'fp|silead' >> $LOG 2>&1
   ls -laZ /vendor/bin/hw/ 2>> $LOG | grep -i fingerprint >> $LOG 2>&1
   ls -laZ /vendor/lib/ 2>> $LOG | grep -i fingerprint >> $LOG 2>&1
+  echo "$(date) fp diag: /vendor/lib/hw:" >> $LOG
+  ls -laZ /vendor/lib/hw/ 2>> $LOG | grep -iE 'fp|goodix|silead' >> $LOG 2>&1
+  echo "$(date) fp diag: /vendor/etc/vintf/manifest:" >> $LOG
+  ls -la /vendor/etc/vintf/manifest/ 2>> $LOG >> $LOG 2>&1
+  echo "$(date) fp diag: /vendor/etc/silead:" >> $LOG
+  ls -laR /vendor/etc/silead /system/etc/silead 2>> $LOG >> $LOG 2>&1
   logcat -d 2>/dev/null | grep -iE 'fingerprint|fps_hal|silead' | tail -15 >> $LOG 2>&1
 ) &
 
