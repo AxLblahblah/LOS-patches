@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# ice Fixpack v2.4 - late_start service context
+# ice Fixpack v3.0 - late_start service context
 MODDIR=${0%/*}
 LOG=/data/local/tmp/ice_fixpack.log
 echo "$(date) fixpack service.sh start" > $LOG
@@ -109,6 +109,56 @@ echo "$(date) fixpack service.sh start" > $LOG
     echo "$(date) fp HAL already running pid=$(pidof android.hardware.biometrics.fingerprint@2.1-service)" >> $LOG
     exit 0
   fi
+  # The silead sensor chain needs the Microtrust iSEE TEE loaded; stock init
+  # starts teei_daemon (defined disabled in vendor/etc/init/microtrust.rc) via
+  # 'start teei_daemon' in 'on post-fs'. If it is not running the driver
+  # refuses open() with ENODEV (-19). Best-effort start, fully logged.
+  if [ -x /vendor/bin/teei_daemon ]; then
+    TEEI=$(pidof teei_daemon)
+    if [ -n "$TEEI" ]; then
+      echo "$(date) teei_daemon already running pid=$TEEI" >> $LOG
+    else
+      echo "$(date) teei_daemon NOT running - rc present: $(ls /vendor/etc/init/microtrust.rc 2>/dev/null || echo no) - trying ctl.start" >> $LOG
+      setprop ctl.start teei_daemon >> $LOG 2>&1
+      sleep 4
+      TEEI=$(pidof teei_daemon)
+    fi
+    if [ -z "$TEEI" ]; then
+      echo "$(date) teei_daemon ctl.start failed - direct exec fallback (stock microtrust.rc args)" >> $LOG
+      mkdir -p /data/vendor/thh/tee /data/vendor/thh/tee/tas /data/vendor/thh/ta /data/vendor/thh/tee_log /data/vendor/thh/system /data/vendor/key_provisioning 2>> $LOG
+      chown system:system /data/vendor/thh /data/vendor/thh/tee /data/vendor/thh/tee/tas /data/vendor/thh/ta /data/vendor/thh/tee_log /data/vendor/thh/system /data/vendor/key_provisioning 2>> $LOG
+      chmod 0755 /data/vendor/thh /data/vendor/thh/tee /data/vendor/thh/tee/tas /data/vendor/thh/ta /data/vendor/thh/tee_log /data/vendor/thh/system 2>> $LOG
+      chmod 0771 /data/vendor/key_provisioning 2>> $LOG
+      nohup /vendor/bin/teei_daemon \
+        -r 020b0000000000000000000000000000 \
+        -r 020f0000000000000000000000000000 \
+        -r 06090000000000000000000000000000 \
+        -r 05120000000000000000000000000000 \
+        -r 40188311faf343488db888ad39496f9a \
+        -r 07060000000000000000000000007169 \
+        -r 4be4f7dc1f2c11e5b5f7727283247c7f \
+        -r 9073f03a9618383bb1856eb3f990babd \
+        -r 08050000000000000000000000003419 \
+        -r 5020170115e016302017012521300000 \
+        -r 0f5eed3c3b5a47afacca69a84bf0efad \
+        -r 07407000000000000000000000000000 \
+        -r 05160000000000000000000000000000 \
+        -r 91dba524a6e24909acc48abd7163121a \
+        -r 08070000000000000000000000008270 \
+        -r 09080000000000000000000000009381 \
+        -t 08030000000000000000000000000000 \
+        -t 85f630e0f0964c5fa2cc268ce04e3da3 \
+        -t 98fb95bcb4bf42d26473eae48690d7ea \
+        -t 7b66512021214487ba710a51d7ea78fe \
+        -t 09010000000000000000000000000000 \
+        >> $LOG 2>&1 &
+      sleep 4
+      TEEI=$(pidof teei_daemon)
+    fi
+    echo "$(date) teei_daemon after start attempt: pid=${TEEI:-none}" >> $LOG
+  else
+    echo "$(date) teei_daemon binary not present in vendor" >> $LOG
+  fi
   magiskpolicy --live \
     "allow magisk hal_fingerprint_default process transition" \
     "allow magisk hal_fingerprint_default process rlimitinh" \
@@ -159,6 +209,17 @@ echo "$(date) fixpack service.sh start" > $LOG
   echo "$(date) fp diag: /vendor/etc/silead:" >> $LOG
   ls -laR /vendor/etc/silead /system/etc/silead 2>> $LOG >> $LOG 2>&1
   logcat -d 2>/dev/null | grep -iE 'fingerprint|fps_hal|silead' | tail -15 >> $LOG 2>&1
+  echo "$(date) fp diag: TEE state:" >> $LOG
+  ps -A 2>/dev/null | grep -iE 'teei|microtrust|silead' >> $LOG 2>&1
+  ls -laZ /vendor/bin/teei_daemon /vendor/etc/init/microtrust.rc 2>> $LOG >> $LOG 2>&1
+  echo "$(date) fp diag: /proc/misc fp entries:" >> $LOG
+  cat /proc/misc 2>/dev/null | grep -iE 'silead|teei|fp' >> $LOG 2>&1
+  echo "$(date) fp diag: /proc/devices 49x/50x:" >> $LOG
+  grep -E '^ *49[0-9]|^ *50[0-9]' /proc/devices 2>/dev/null >> $LOG 2>&1
+  echo "$(date) fp diag: tee props:" >> $LOG
+  getprop 2>/dev/null | grep -iE 'tee|silead' | grep -viE 'site|bus' >> $LOG 2>&1
+  echo "$(date) fp diag: dmesg silead/teei tail:" >> $LOG
+  dmesg 2>/dev/null | grep -iE 'silead|teei|isee|fingerprint|ut_' | tail -40 >> $LOG 2>&1
   echo "$(date) fp diag: registration check:" >> $LOG
   logcat -d 2>/dev/null | grep -E 'Registered android.hardware.biometrics.fingerprint|must be in VINTF|No valid device|openHal HAL module ok' | tail -5 >> $LOG 2>&1
 ) &
