@@ -27,3 +27,18 @@ allow hal_fingerprint system_file file open
 allow hal_fingerprint system_file file getattr
 allow hal_fingerprint system_file file map
 allow hal_fingerprint system_file file execute
+# fingerprint HAL started from service.sh via runcon (init never parses the
+# magic-mounted .rc): transition magisk -> hal_fingerprint_default
+allow magisk hal_fingerprint_default process transition
+allow magisk hal_fingerprint_default process rlimitinh
+allow magisk hal_fingerprint_default process siginh
+allow magisk hal_fingerprint_default process noatsecure
+allow magisk hal_fingerprint_default_exec file { read open getattr map execute }
+# HAL runtime access: /dev/silead_fp + tee node are labeled device/teei_fp_device,
+# sensor data dirs under /data/vendor are vendor_data_file, spi controls are sysfs
+allow hal_fingerprint device chr_file { read write open getattr ioctl lock }
+allow hal_fingerprint teei_fp_device chr_file { read write open getattr ioctl lock }
+allow hal_fingerprint vendor_data_file dir { search write add_name create setattr }
+allow hal_fingerprint vendor_data_file file { create open read write getattr setattr unlink }
+allow hal_fingerprint sysfs dir search
+allow hal_fingerprint sysfs file { read open getattr }

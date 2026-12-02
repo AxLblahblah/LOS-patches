@@ -81,7 +81,46 @@ echo "$(date) fixpack service.sh start" > $LOG
   echo "$(date) fp overlay: installed=$(pm path $PKG >/dev/null 2>&1 && echo yes || echo no) state: $(cmd overlay list 2>/dev/null | grep -i ice.fixpack | tr '\n' ' ')" >> $LOG
 ) &
 
-# 7) fingerprint HAL diagnostics
+# 7) fingerprint HAL start: init does NOT parse magic-mounted /vendor/etc/init
+#    .rc files (init.svc.vendor.fps_hal is empty on every boot), so launch the
+#    HAL from here with a runcon transition into the real HAL domain. Guards
+#    make it a no-op if init ever does pick the .rc up.
+(
+  i=0
+  while [ $i -lt 45 ]; do
+    [ -e /dev/silead_fp ] && break
+    sleep 2; i=$((i+1))
+  done
+  SVC=$(getprop init.svc.vendor.fps_hal)
+  case "$SVC" in
+    running|starting|restarting)
+      echo "$(date) fp HAL already init-managed (svc=$SVC)" >> $LOG
+      exit 0 ;;
+  esac
+  if pidof android.hardware.biometrics.fingerprint@2.1-service >/dev/null 2>&1; then
+    echo "$(date) fp HAL already running pid=$(pidof android.hardware.biometrics.fingerprint@2.1-service)" >> $LOG
+    exit 0
+  fi
+  magiskpolicy --live \
+    "allow magisk hal_fingerprint_default process transition" \
+    "allow magisk hal_fingerprint_default process rlimitinh" \
+    "allow magisk hal_fingerprint_default process siginh" \
+    "allow magisk hal_fingerprint_default process noatsecure" \
+    "allow magisk hal_fingerprint_default_exec file { read open getattr map execute }" \
+    >> $LOG 2>&1
+  mkdir -p /data/vendor/silead /data/vendor/fpc /data/vendor/goodix 2>> $LOG
+  chown system:system /data/vendor/silead /data/vendor/fpc /data/vendor/goodix 2>> $LOG
+  chmod 0770 /data/vendor/silead 2>> $LOG
+  chmod 0777 /data/vendor/fpc /data/vendor/goodix 2>> $LOG
+  RUNCON=runcon
+  command -v runcon >/dev/null 2>&1 || RUNCON="/data/adb/magisk/busybox runcon"
+  echo "$(date) fp HAL starting via $RUNCON (svc was empty, .rc never parsed)" >> $LOG
+  nohup $RUNCON u:r:hal_fingerprint_default:s0 /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service >> $LOG 2>&1 &
+  sleep 5
+  echo "$(date) fp HAL after start: pid=$(pidof android.hardware.biometrics.fingerprint@2.1-service) svc=$(getprop init.svc.vendor.fps_hal)" >> $LOG
+) &
+
+# 8) fingerprint HAL diagnostics
 (
   sleep 90
   echo "$(date) fp diag: svc=$(getprop init.svc.vendor.fps_hal) pid=$(pidof android.hardware.biometrics.fingerprint@2.1-service) hwname=$(getprop ro.boot.hwname)" >> $LOG
