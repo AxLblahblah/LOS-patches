@@ -51,6 +51,16 @@ echo "$(date) fixpack service.sh start" > $LOG
   fi
 ) &
 
+# 5) fingerprint HAL diagnostics
+(
+  sleep 90
+  echo "$(date) fp diag: svc=$(getprop init.svc.vendor.fps_hal) pid=$(pidof android.hardware.biometrics.fingerprint@2.1-service) hwname=$(getprop ro.boot.hwname)" >> $LOG
+  ls -laZ /dev/ 2>> $LOG | grep -iE 'fp|silead' >> $LOG 2>&1
+  ls -laZ /vendor/bin/hw/ 2>> $LOG | grep -i fingerprint >> $LOG 2>&1
+  ls -laZ /vendor/lib/ 2>> $LOG | grep -i fingerprint >> $LOG 2>&1
+  logcat -d 2>/dev/null | grep -iE 'fingerprint|fps_hal|silead' | tail -15 >> $LOG 2>&1
+) &
+
 # 4) DRM mount diagnostics: is the shipped lib visible and linkable?
 (
   sleep 60

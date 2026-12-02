@@ -1,6 +1,6 @@
 SKIPUNZIP=0
-ui_print "- ice Fixpack v1.8"
-ui_print "- mtkpower quarantine + vtservice stop + DRM restore + zram rescue"
+ui_print "- ice Fixpack v1.9"
+ui_print "- mtkpower quarantine + vtservice stop + DRM restore + zram rescue + fingerprint HAL"
 set_perm_recursive "$MODPATH" root root 0755 0644
 set_perm "$MODPATH/service.sh" root root 0755
 N=0
@@ -19,3 +19,5 @@ if [ "$N" = "6" ]; then
 else
   ui_print "! WARNING: only $N/6 DRM libs in zip - widevine fix incomplete"
 fi
+set_perm "$MODPATH/system/vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service" root root 0755
+set_perm "$MODPATH/post-fs-data.sh" root root 0755
