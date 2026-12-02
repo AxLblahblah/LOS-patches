@@ -317,6 +317,32 @@ echo "$(date) fixpack service.sh start" > $LOG
   logcat -d 2>/dev/null | grep -E 'Registered android.hardware.biometrics.fingerprint|must be in VINTF|No valid device|openHal HAL module ok' | tail -5 >> $LOG 2>&1
 ) &
 
+# 8b) fingerprint TEE live capture: restart the HAL with clean log buffers so the
+# teei_daemon-side evidence for the beancpod -19 lands in one window. libteei_daemon_vfs
+# logs every TEE file request ('TZ_VFS_OPEN pathname=...') under the [mTEE] tag; the
+# secure world logs via teei_log_thread as [TZ_LOG]. TA files confirmed present at
+# /vendor/thh/ta (stock-identical) and daemon UUID args are stock-identical, so this
+# shows exactly which file/step fails when the fp TA is loaded on demand.
+(
+  sleep 120
+  HAL=android.hardware.biometrics.fingerprint@2.1-service
+  echo "$(date) fp tee capture: clearing logcat and restarting $HAL" >> $LOG
+  logcat -c 2>/dev/null
+  kill $(pidof $HAL) 2>/dev/null
+  RC=runcon
+  command -v runcon >/dev/null 2>&1 || RC="/data/adb/magisk/busybox runcon"
+  nohup $RC u:r:hal_fingerprint_default:s0 /vendor/bin/hw/$HAL >> $LOG 2>&1 &
+  sleep 10
+  echo "$(date) fp tee capture: daemon vfs/TA evidence (mTEE/TZ_VFS):" >> $LOG
+  logcat -d 2>/dev/null | grep -iE 'mTEE|TZ_VFS|silead|silfp|beanpod|teei_fp' | grep -viE 'virtual|Iconify' | tail -80 >> $LOG 2>&1
+  echo "--- kernel TZ_LOG / teei tail ---" >> $LOG
+  dmesg 2>/dev/null | grep -iE 'TZ_LOG|teei_fp|silead|silfp' | tail -40 >> $LOG 2>&1
+  echo "--- /data/vendor/thh/tee_log ---" >> $LOG
+  ls -la /data/vendor/thh/tee_log >> $LOG 2>&1
+  for f in /data/vendor/thh/tee_log/*; do echo "== $f" >> $LOG; tail -30 "$f" 2>/dev/null >> $LOG 2>&1; done
+  echo "$(date) fp tee capture done" >> $LOG
+) &
+
 # 8) DRM mount diagnostics: is the shipped lib visible and linkable?
 (
   sleep 60
