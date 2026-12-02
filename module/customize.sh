@@ -1,5 +1,5 @@
 SKIPUNZIP=0
-ui_print "- ice Fixpack v3.0"
+ui_print "- ice Fixpack v3.1"
 ui_print "- mtkpower quarantine + vtservice stop + DRM restore + zram rescue + fingerprint HAL"
 set_perm_recursive "$MODPATH" root root 0755 0644
 set_perm "$MODPATH/service.sh" root root 0755
