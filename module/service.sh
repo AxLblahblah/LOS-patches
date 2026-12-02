@@ -67,8 +67,8 @@ echo "$(date) fixpack service.sh start" > $LOG
 #    Installing it from late_start means a failure can only be a no-op.
 (
   i=0
-  while [ $i -lt 60 ]; do
-    pm path com.android.settings >/dev/null 2>&1 && break
+  while [ $i -lt 90 ]; do
+    [ "$(getprop sys.boot_completed)" = "1" ] && break
     sleep 2; i=$((i+1))
   done
   PKG=com.ice.fixpack.fingerprint
@@ -116,6 +116,7 @@ echo "$(date) fixpack service.sh start" > $LOG
   chmod 0770 /data/silead/fp /data/system/silead 2>> $LOG
   RUNCON=runcon
   command -v runcon >/dev/null 2>&1 || RUNCON="/data/adb/magisk/busybox runcon"
+  ls -Z /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service >> $LOG 2>&1
   echo "$(date) fp HAL starting via $RUNCON (svc was empty, .rc never parsed)" >> $LOG
   nohup $RUNCON u:r:hal_fingerprint_default:s0 /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service >> $LOG 2>&1 &
   FPID=$!

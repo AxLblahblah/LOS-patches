@@ -2,7 +2,7 @@
 
 Fix modules for **LineageOS 22.2 unofficial (by Jagatg)** on the Redmi A1+ (`ice`, MT6761).
 
-## ice Fixpack v2.4 — `ice_fixpack_v2.4.zip`
+## ice Fixpack v2.5 — `ice_fixpack_v2.5.zip`
 
 Flashable Magisk/Kitsune module. Fixes four ROM bugs:
 
@@ -25,7 +25,11 @@ Separately (on-device, not in module): `pm disable-user --user 0 com.mediatek.te
 `com.android.phone` `SecurityException: SELinux denied for service` crash (CarrierConfigLoader → `carrier_config` service) is fixed in-module: the ROM labels `carrier_config` as `radio_service` and the `phone` domain lacked `service_manager add`.
 
 ### Install
-Kitsune/Magisk app → Install from storage → `ice_fixpack_v2.4.zip` → reboot.
+Kitsune/Magisk app → Install from storage → `ice_fixpack_v2.5.zip` → reboot.
+
+v2.4 → v2.5 fixes, both diagnosed from the on-device log:
+- `runcon: exec ...: Permission denied (rc=126)`: the magic-mounted HAL binary was labeled `system_file`, but a domain transition requires the exec file to carry the target domain's entrypoint type. post-fs-data relabeling cannot work (post-fs-data scripts run before modules are mounted). Fix: installer sets the label via `set_perm ... u:object_r:hal_fingerprint_default_exec:s0` — the xattr lives on the module file's inode and survives magic mount.
+- `pm install` crashed with "Cannot access system provider 'settings' before system providers are installed": the wait loop polled `pm path`, which succeeds before the settings provider exists. Fix: wait for `sys.boot_completed=1`.
 (v2.4 fix: `service.sh` used the installer-only `$MODPATH` variable in boot context — the overlay copy got an empty path, so `pm install` always failed; boot scripts must use `MODDIR=${0%/*}`. The fp HAL start job now also logs the child exit code to pinpoint why the process died.
 
 ### Verify after reboot
