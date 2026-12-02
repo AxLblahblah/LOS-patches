@@ -2,7 +2,7 @@
 
 Fix modules for **LineageOS 22.2 unofficial (by Jagatg)** on the Redmi A1+ (`ice`, MT6761).
 
-## ice Fixpack v2.5 — `ice_fixpack_v2.5.zip`
+## ice Fixpack v2.6 — `ice_fixpack_v2.6.zip`
 
 Flashable Magisk/Kitsune module. Fixes four ROM bugs:
 
@@ -25,7 +25,11 @@ Separately (on-device, not in module): `pm disable-user --user 0 com.mediatek.te
 `com.android.phone` `SecurityException: SELinux denied for service` crash (CarrierConfigLoader → `carrier_config` service) is fixed in-module: the ROM labels `carrier_config` as `radio_service` and the `phone` domain lacked `service_manager add`.
 
 ### Install
-Kitsune/Magisk app → Install from storage → `ice_fixpack_v2.5.zip` → reboot.
+Kitsune/Magisk app → Install from storage → `ice_fixpack_v2.6.zip` → reboot.
+
+v2.5 → v2.6:
+- overlay signature fixed for real: `INSTALL_PARSE_FAILED_NO_CERTIFICATES at AndroidManifest.xml` — Android's strict JAR verifier (StrictJarVerifier.initEntry) requires a per-entry section in `CERT.SF` for every payload entry in `MANIFEST.MF`; the previous `.SF` only carried the whole-manifest digest. Rebuilt with jarsigner semantics: whole-manifest digest + per-entry `.SF` digests over the exact manifest chunk bytes (verified against AOSP StrictJarVerifier/StrictJarManifestReader sources), CMS signature over `CERT.SF`, all digests recomputed from the zip-stored bytes.
+- fp HAL start now retries 3x and on death dumps a spam-filtered logcat tail (IVirtualHal lines excluded) into the module log so the HAL's dying words are visible.
 
 v2.4 → v2.5 fixes, both diagnosed from the on-device log:
 - `runcon: exec ...: Permission denied (rc=126)`: the magic-mounted HAL binary was labeled `system_file`, but a domain transition requires the exec file to carry the target domain's entrypoint type. post-fs-data relabeling cannot work (post-fs-data scripts run before modules are mounted). Fix: installer sets the label via `set_perm ... u:object_r:hal_fingerprint_default_exec:s0` — the xattr lives on the module file's inode and survives magic mount.

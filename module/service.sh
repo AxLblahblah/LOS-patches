@@ -117,16 +117,22 @@ echo "$(date) fixpack service.sh start" > $LOG
   RUNCON=runcon
   command -v runcon >/dev/null 2>&1 || RUNCON="/data/adb/magisk/busybox runcon"
   ls -Z /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service >> $LOG 2>&1
-  echo "$(date) fp HAL starting via $RUNCON (svc was empty, .rc never parsed)" >> $LOG
-  nohup $RUNCON u:r:hal_fingerprint_default:s0 /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service >> $LOG 2>&1 &
-  FPID=$!
-  sleep 5
-  if kill -0 $FPID 2>/dev/null; then
-    echo "$(date) fp HAL alive pid=$FPID svc=$(getprop init.svc.vendor.fps_hal)" >> $LOG
-  else
+  TRY=0
+  while [ $TRY -lt 3 ]; do
+    TRY=$((TRY+1))
+    echo "$(date) fp HAL start attempt $TRY via $RUNCON (svc was empty, .rc never parsed)" >> $LOG
+    nohup $RUNCON u:r:hal_fingerprint_default:s0 /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service >> $LOG 2>&1 &
+    FPID=$!
+    sleep 5
+    if kill -0 $FPID 2>/dev/null; then
+      echo "$(date) fp HAL alive pid=$FPID svc=$(getprop init.svc.vendor.fps_hal)" >> $LOG
+      break
+    fi
     wait $FPID 2>/dev/null
-    echo "$(date) fp HAL DIED immediately rc=$? - see stderr lines above" >> $LOG
-  fi
+    echo "$(date) fp HAL attempt $TRY DIED rc=$? - stderr above, logcat tail below" >> $LOG
+    logcat -d 2>/dev/null | grep -viE 'virtual' | grep -iE 'silead|fps_hal|fingerprint|linker|biometricsfingerprint' | tail -25 >> $LOG 2>&1
+    sleep 5
+  done
   echo "$(date) fp HAL after start: pid=$(pidof android.hardware.biometrics.fingerprint@2.1-service) svc=$(getprop init.svc.vendor.fps_hal)" >> $LOG
 ) &
 
