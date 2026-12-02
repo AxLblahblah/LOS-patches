@@ -39,11 +39,14 @@ echo "$(date) fixpack service.sh start" > $LOG
   if [ "$ST" = "0" ] || [ -z "$ST" ]; then
     DSZ=$(cat /sys/block/zram0/disksize 2>/dev/null)
     if [ -z "$DSZ" ] || [ "$DSZ" = "0" ]; then
-      echo 1006632960 > /sys/block/zram0/disksize >> $LOG 2>&1
+      echo "$(date) zram rescue: setting disksize" >> $LOG
+      echo 1006632960 > /sys/block/zram0/disksize 2>> $LOG
+      sleep 1
     fi
-    mkswap /dev/block/zram0 >> $LOG 2>&1
-    swapon /dev/block/zram0 >> $LOG 2>&1 \
+    ls -l /dev/block/zram0 >> $LOG 2>&1
+    mkswap /dev/block/zram0 >> $LOG 2>&1 \
+      && swapon /dev/block/zram0 >> $LOG 2>&1 \
       && echo "$(date) zram rescue: swap enabled" >> $LOG \
-      || echo "$(date) zram rescue: FAILED" >> $LOG
+      || echo "$(date) zram rescue: FAILED (see mkswap/swapon output above)" >> $LOG
   fi
 ) &

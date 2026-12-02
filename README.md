@@ -2,7 +2,7 @@
 
 Fix modules for **LineageOS 22.2 unofficial (by Jagatg)** on the Redmi A1+ (`ice`, MT6761).
 
-## ice Fixpack v1.0 — `ice_fixpack_v1.zip`
+## ice Fixpack v1.1 — `ice_fixpack_v1.1.zip`
 
 Flashable Magisk/Kitsune module. Fixes four ROM bugs:
 
@@ -16,7 +16,7 @@ Flashable Magisk/Kitsune module. Fixes four ROM bugs:
 Separately (on-device, not in module): `pm disable-user --user 0 com.mediatek.telephony` stops the `MtkTelephonyAssist` `NoSuchMethodError: getDataEnabledSettings()` crash loop that killed `com.android.phone` (calls/radio broken).
 
 ### Install
-Kitsune/Magisk app → Install from storage → `ice_fixpack_v1.zip` → reboot.
+Kitsune/Magisk app → Install from storage → `ice_fixpack_v1.1.zip` → reboot.
 
 ### Verify after reboot
 ```
