@@ -22,3 +22,5 @@ if [ -f "$FE" ]; then
 else
   echo "$(date) fpexts service binary missing" >> $LOG
 fi
+ls -laZ /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service \
+  /vendor/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service >> $LOG 2>&1

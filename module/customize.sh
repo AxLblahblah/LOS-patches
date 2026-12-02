@@ -1,5 +1,5 @@
 SKIPUNZIP=0
-ui_print "- ice Fixpack v3.2"
+ui_print "- ice Fixpack v3.3"
 ui_print "- mtkpower quarantine + vtservice stop + DRM restore + zram rescue + fingerprint HAL"
 set_perm_recursive "$MODPATH" root root 0755 0644
 set_perm "$MODPATH/service.sh" root root 0755
@@ -25,8 +25,8 @@ set_perm "$MODPATH/system/vendor/bin/hw/android.hardware.biometrics.fingerprint@
 # (vendor_file), so init refused to start it. Ship our copy + relabel it.
 set_perm "$MODPATH/system/vendor/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service" root root 0755 u:object_r:hal_fingerprint_default_exec:s0
 set_perm "$MODPATH/post-fs-data.sh" root root 0755
-if [ -f "$MODPATH/system/overlay/fp_overlay.apk" ]; then
-  ui_print "- fingerprint overlay shipped preinstalled at /system/overlay (idmap2 preinstalled policy)"
+if [ -f "$MODPATH/system/vendor/overlay/fp_overlay.apk" ]; then
+  ui_print "- fingerprint overlay shipped preinstalled at /vendor/overlay (idmap2 preinstalled policy)"
 else
   ui_print "! WARNING: fp_overlay.apk missing - fingerprint needs manual setup"
 fi

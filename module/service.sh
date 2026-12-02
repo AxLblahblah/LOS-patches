@@ -2,6 +2,9 @@
 # ice Fixpack v3.0 - late_start service context
 MODDIR=${0%/*}
 LOG=/data/local/tmp/ice_fixpack.log
+# keep the previous boot's log (it contains this boot's post-fs-data relabel
+# results, which service.sh would otherwise truncate away)
+[ -f $LOG ] && mv -f $LOG $LOG.prev 2>/dev/null
 echo "$(date) fixpack service.sh start" > $LOG
 
 # 1) mtkpower quarantine: renice 19 + pin to cpu3 (mask 0x8)
@@ -62,13 +65,16 @@ echo "$(date) fixpack service.sh start" > $LOG
 ) &
 
 # 6) fingerprint: enable the config_biometric_sensors RRO, shipped as a
-#    PREINSTALLED non-static overlay magic-mounted at /system/overlay/
-#    fp_overlay.apk. idmap2 refuses to let DATA-installed, self-signed overlays
-#    touch config_biometric_sensors (v3.1 log: 'must be preinstalled, signed
-#    with the same signature as the target, or ...'), but a preinstalled copy
-#    satisfies the 'preinstalled' policy, so no signature tricks are needed.
-#    Non-static (isStatic=false) keeps it safe to scan at boot - it stays
-#    disabled until we enable it here (the v2.0 bootloop was a STATIC overlay).
+#    PREINSTALLED non-static overlay magic-mounted at /vendor/overlay/
+#    fp_overlay.apk (v3.2 log: a /system/overlay copy was never registered by
+#    PM - path=none after the data-leftover revert - so the apk moved to the
+#    standard OEM RRO dir /vendor/overlay). idmap2 refuses to let DATA-installed,
+#    self-signed overlays touch config_biometric_sensors (v3.1 log: 'must be
+#    preinstalled, signed with the same signature as the target, or ...'), but
+#    a preinstalled copy satisfies the 'preinstalled' policy, so no signature
+#    tricks are needed. Non-static (isStatic=false) keeps it safe to scan at
+#    boot - it stays disabled until we enable it here (the v2.0 bootloop was a
+#    STATIC overlay).
 (
   i=0
   while [ $i -lt 90 ]; do
@@ -93,7 +99,13 @@ echo "$(date) fixpack service.sh start" > $LOG
       echo "$(date) fp overlay still disabled - idmap/OMS evidence:" >> $LOG
       logcat -d 2>/dev/null | grep -iE 'idmap|overlay' | grep -viE 'virtual|carrierconfig|xiaomi|DeviceAsWebcam|Iconify' | tail -25 >> $LOG 2>&1 ;;
     "")
-      echo "$(date) fp overlay not visible to PM yet (preinstalled copy needs one more boot after the leftover removal)" >> $LOG ;;
+      echo "$(date) fp overlay not visible to PM - overlay dir + stock overlay location evidence:" >> $LOG
+      ls -la /system/overlay /system_ext/overlay /product/overlay /vendor/overlay 2>> $LOG >> $LOG 2>&1
+      echo "$(date) fp overlay: stock overlay package locations:" >> $LOG
+      pm path com.xiaomi.ice.frameworkresoverlay >> $LOG 2>&1
+      pm path com.android.DeviceAsWebcam.overlay.mssi >> $LOG 2>&1
+      echo "$(date) fp overlay: PM scan evidence (fixpack):" >> $LOG
+      logcat -d 2>/dev/null | grep -i fixpack | tail -20 >> $LOG 2>&1 ;;
   esac
   case "$ST" in
     "[x]"*)
@@ -186,6 +198,17 @@ echo "$(date) fixpack service.sh start" > $LOG
   # init refused to start it (no domain transition). We ship our own copy of the
   # binary at the same path, relabeled at install, and add the init transition
   # rules; then init's own start (or ctl.start) should work with stock uid/group.
+  FE=/vendor/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service
+  # v3.2 log: the magic-mount view of this file kept the target's vendor_file
+  # label, so post-fs-data/installer relabels may not stick for replaced files.
+  # Try again here (may fail on the read-only mount - the sepolicy entrypoint
+  # allow on vendor_file now covers that case), then log both views' labels.
+  chcon u:object_r:hal_fingerprint_default_exec:s0 $FE >> $LOG 2>&1 \
+    && echo "$(date) fpexts chcon ok" >> $LOG \
+    || echo "$(date) fpexts chcon FAILED (expected if magic mount is read-only - entrypoint allow covers it)" >> $LOG
+  ls -laZ $FE >> $LOG 2>&1
+  echo "$(date) fpexts module-file attrs (installer xattr check):" >> $LOG
+  ls -laZ /data/adb/modules/ice_fixpack/system/vendor/bin/hw/ >> $LOG 2>&1
   if ! pidof vendor.silead.hardware.fingerprintext@1.0-service >/dev/null 2>&1; then
     echo "$(date) fpexts_hal not running - ctl.start (init-managed path, binary relabeled hal_fingerprint_default_exec)" >> $LOG
     setprop ctl.start fpexts_hal >> $LOG 2>&1
@@ -199,6 +222,11 @@ echo "$(date) fixpack service.sh start" > $LOG
     sleep 3
   fi
   echo "$(date) fpexts_hal after start attempts: pid=$(pidof vendor.silead.hardware.fingerprintext@1.0-service)" >> $LOG
+  if ! pidof vendor.silead.hardware.fingerprintext@1.0-service >/dev/null 2>&1; then
+    echo "$(date) fpexts_hal launch evidence - avc + hwservicemanager:" >> $LOG
+    dmesg 2>/dev/null | grep -iE 'fpexts|avc.*vendor_file' | tail -8 >> $LOG 2>&1
+    logcat -d 2>/dev/null | grep -iE 'hwservicemanager|silead' | grep -viE 'virtual' | tail -10 >> $LOG 2>&1
+  fi
   magiskpolicy --live \
     "allow magisk hal_fingerprint_default process transition" \
     "allow magisk hal_fingerprint_default process rlimitinh" \

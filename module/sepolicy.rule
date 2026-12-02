@@ -59,4 +59,12 @@ type_transition init hal_fingerprint_default_exec process hal_fingerprint_defaul
 allow init hal_fingerprint_default process { transition siginh rlimitinh noatsecure }
 allow init hal_fingerprint_default_exec file { read open getattr map execute }
 allow hal_fingerprint_default hal_fingerprint_hwservice hwservice_manager { add find }
+# v3.2 log: the magic-mount view of the fpexts binary keeps the target file's
+# vendor_file label (replaced-file case), so the su-1000 runcon launch died on
+# avc denied { entrypoint } tcontext=u:object_r:vendor_file:s0. Allow the HAL
+# domain to exec vendor_file-type files directly - works regardless of label.
+allow hal_fingerprint_default vendor_file file { getattr read open map execute entrypoint }
+# interfaces missing from the ROM's vendor_hwservice_contexts (the silead entry
+# was lost with the rest of the stock contexts) fall back to default_android_hwservice
+allow hal_fingerprint_default default_android_hwservice hwservice_manager { add find }
 allow hal_fingerprint_default hal_fingerprint_default unix_stream_socket { create bind setattr getattr getopt setopt read write connectto shutdown }
