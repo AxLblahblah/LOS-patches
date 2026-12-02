@@ -25,7 +25,13 @@ Separately (on-device, not in module): `pm disable-user --user 0 com.mediatek.te
 `com.android.phone` `SecurityException: SELinux denied for service` crash (CarrierConfigLoader → `carrier_config` service) is fixed in-module: the ROM labels `carrier_config` as `radio_service` and the `phone` domain lacked `service_manager add`.
 
 ### Install
-Kitsune/Magisk app → Install from storage → `ice_fixpack_v2.7.zip` → reboot.
+Kitsune/Magisk app → Install from storage → `ice_fixpack_v2.8.zip` → reboot.
+
+v2.7 → v2.8:
+- HAL **is alive** with the silead-as-goodix swap (pid stable, `openHal` succeeded — if the hw module had failed, the process would exit with `No valid device`).
+- overlay still failed: `failed verification of META-INF/CERT.SF: ... PKCS9 SMIMECapability attribute not supported` — openssl `cms -sign` adds an SMIMECapabilities authenticated attribute that Android's CMS parser rejects (jarsigner never emits it). Re-signed with `-nosmimecap`.
+- `dumpsys biometric` shows no sensors because FingerprintService builds its sensor list once at boot from `config_biometric_sensors`, which only exists via the overlay. service.sh now soft-restarts system_server once, on the first boot where the overlay installs successfully, so FingerprintService rescans with the overlay active (one-time; skipped on subsequent boots).
+- fp diag additionally greps registration evidence (`Registered android.hardware.biometrics.fingerprint` / `must be in VINTF` / `openHal HAL module ok`).
 
 v2.6 → v2.7 (fingerprint root causes, all from disassembling the HAL binary):
 - The stock `android.hardware.biometrics.fingerprint@2.1-service` picks its legacy hw module via `hw_get_module_by_class("fingerprint", ...)` in a hardcoded order: **goodix → fpc → silead**, and — critically — it only advances to the next variant when the previous module *loads but its open() fails*. On this ROM the A12 goodix module dlopens into a missing A15 HIDL symbol (`gBnConstructorMap`), the load fails with -22, and silead (the sensor this device actually has) is **never attempted**. Fix: ship the silead hw module magic-mounted as `/vendor/lib/hw/fingerprint.goodix.default.so` (silead module's `hw_module_t.id` is `fingerprint`, which is what `load()` checks, so the swap is legal). The HAL now dlopens the silead module on attempt 1 and its `open()` goes through `libsl_fp_impl.so` to the real `/dev/silead_fp` + `/dev/teei_fp` hardware.

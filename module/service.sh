@@ -72,7 +72,9 @@ echo "$(date) fixpack service.sh start" > $LOG
     sleep 2; i=$((i+1))
   done
   PKG=com.ice.fixpack.fingerprint
+  NEW=0
   if ! pm path $PKG >/dev/null 2>&1; then
+    NEW=1
     cp $MODDIR/fp_overlay.apk /data/local/tmp/ice_fp_overlay.apk >> $LOG 2>&1
     chmod 644 /data/local/tmp/ice_fp_overlay.apk
     pm install -r /data/local/tmp/ice_fp_overlay.apk >> $LOG 2>&1
@@ -80,6 +82,11 @@ echo "$(date) fixpack service.sh start" > $LOG
   fi
   cmd overlay enable --user 0 $PKG >> $LOG 2>&1
   echo "$(date) fp overlay: installed=$(pm path $PKG >/dev/null 2>&1 && echo yes || echo no) state: $(cmd overlay list 2>/dev/null | grep -i ice.fixpack | tr '\n' ' ')" >> $LOG
+  if [ "$NEW" = "1" ] && pm path $PKG >/dev/null 2>&1; then
+    echo "$(date) fp overlay first install OK - soft-restarting framework so FingerprintService builds its sensor list with config_biometric_sensors" >> $LOG
+    sleep 3
+    kill $(pidof system_server) >> $LOG 2>&1
+  fi
 ) &
 
 # 7) fingerprint HAL start: init does NOT parse magic-mounted /vendor/etc/init
@@ -150,6 +157,8 @@ echo "$(date) fixpack service.sh start" > $LOG
   echo "$(date) fp diag: /vendor/etc/silead:" >> $LOG
   ls -laR /vendor/etc/silead /system/etc/silead 2>> $LOG >> $LOG 2>&1
   logcat -d 2>/dev/null | grep -iE 'fingerprint|fps_hal|silead' | tail -15 >> $LOG 2>&1
+  echo "$(date) fp diag: registration check:" >> $LOG
+  logcat -d 2>/dev/null | grep -E 'Registered android.hardware.biometrics.fingerprint|must be in VINTF|No valid device|openHal HAL module ok' | tail -5 >> $LOG 2>&1
 ) &
 
 # 8) DRM mount diagnostics: is the shipped lib visible and linkable?
