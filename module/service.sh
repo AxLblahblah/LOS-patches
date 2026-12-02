@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# ice Fixpack v1.0 - late_start service context
+# ice Fixpack v1.2 - late_start service context
 LOG=/data/local/tmp/ice_fixpack.log
 echo "$(date) fixpack service.sh start" > $LOG
 
@@ -49,4 +49,15 @@ echo "$(date) fixpack service.sh start" > $LOG
       && echo "$(date) zram rescue: swap enabled" >> $LOG \
       || echo "$(date) zram rescue: FAILED (see mkswap/swapon output above)" >> $LOG
   fi
+) &
+
+# 4) DRM mount diagnostics: is the shipped lib visible and linkable?
+(
+  sleep 60
+  echo "$(date) drm diag: /vendor/lib listing:" >> $LOG
+  ls -laZ /vendor/lib/ 2>> $LOG | grep -i drm >> $LOG 2>&1
+  echo "$(date) drm diag: /system copy:" >> $LOG
+  ls -laZ /system/lib/android.hardware.drm@1.0.so >> $LOG 2>&1
+  N=$(logcat -d 2>/dev/null | grep -c 'CANNOT LINK')
+  echo "$(date) drm diag: CANNOT LINK count at 60s: ${N:-unknown}" >> $LOG
 ) &

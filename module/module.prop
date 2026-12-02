@@ -1,6 +1,6 @@
 id=ice_fixpack
 name=ice Fixpack
-version=v1.1
-versionCode=2
+version=v1.2
+versionCode=3
 author=axl
-description=ice (Redmi A1+) LOS 22.2 fixes: mtkpower busy-loop quarantine, vtservice linker-loop stop, Widevine DRM restore (ships android.hardware.drm@1.0.so), zram/swap rescue (v1.1: fixed disksize redirect bug)
+description=ice (Redmi A1+) LOS 22.2 fixes: mtkpower busy-loop quarantine, vtservice linker-loop stop, Widevine DRM restore (ships android.hardware.drm@1.0.so), zram/swap rescue (v1.1: fixed disksize redirect bug, v1.2: widevine sepolicy allows + drm diagnostics)
