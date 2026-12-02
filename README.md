@@ -25,7 +25,11 @@ Separately (on-device, not in module): `pm disable-user --user 0 com.mediatek.te
 `com.android.phone` `SecurityException: SELinux denied for service` crash (CarrierConfigLoader → `carrier_config` service) is fixed in-module: the ROM labels `carrier_config` as `radio_service` and the `phone` domain lacked `service_manager add`.
 
 ### Install
-Kitsune/Magisk app → Install from storage → `ice_fixpack_v2.8.zip` → reboot.
+Kitsune/Magisk app → Install from storage → `ice_fixpack_v2.9.zip` → reboot.
+
+v2.8 → v2.9:
+- overlay hit the next gate: `INSTALL_FAILED_INTERNAL_ERROR: Overlay ... must target Q or later, or be signed with the platform certificate` — OverlayManagerService only accepts self-signed RROs that target API 29+. Relinked with `--target-sdk-version 29` while keeping `--min-sdk-version 23` (v1-only signing stays valid because the v1/v2 decision keys off minSdk, not targetSdk). All three constraints now hold simultaneously: min 23 (v1 sign ok), target 24+ (install ok), target 29+ (overlay ok).
+- service.sh now dumps the registration logcat immediately after the HAL stays alive (the 90s diag was losing those lines to IVirtualHal buffer churn).
 
 v2.7 → v2.8:
 - HAL **is alive** with the silead-as-goodix swap (pid stable, `openHal` succeeded — if the hw module had failed, the process would exit with `No valid device`).

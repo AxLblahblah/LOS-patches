@@ -133,6 +133,8 @@ echo "$(date) fixpack service.sh start" > $LOG
     sleep 5
     if kill -0 $FPID 2>/dev/null; then
       echo "$(date) fp HAL alive pid=$FPID svc=$(getprop init.svc.vendor.fps_hal)" >> $LOG
+      sleep 2
+      logcat -d 2>/dev/null | grep -E 'Registered android.hardware.biometrics.fingerprint|must be in VINTF|No valid device|openHal HAL module ok|Can.t open' | tail -10 >> $LOG 2>&1
       break
     fi
     wait $FPID 2>/dev/null
