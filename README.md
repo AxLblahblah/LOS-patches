@@ -2,7 +2,7 @@
 
 Fix modules for **LineageOS 22.2 unofficial (by Jagatg)** on the Redmi A1+ (`ice`, MT6761).
 
-## ice Fixpack v1.6 — `ice_fixpack_v1.6.zip`
+## ice Fixpack v1.7 — `ice_fixpack_v1.7.zip`
 
 Flashable Magisk/Kitsune module. Fixes four ROM bugs:
 
@@ -10,13 +10,13 @@ Flashable Magisk/Kitsune module. Fixes four ROM bugs:
 |---|---|
 | `vendor.mediatek.hardware.mtkpower@1.0-service` busy-spins ~1 core forever (orphaned MIUI powerd IPC server — listens on `@com.mediatek.powerhald`, no client ever connects on LOS) | Quarantine: `renice 19` + `taskset` to CPU3, applied at every boot (`service.sh` job 1). Real fix (tree-side): replace with 32-bit no-op stub like blossom's `mtkpower@1.2-service.stub` |
 | `/system/bin/vtservice` restart loop every ~5 s (`libhidltransport.so` not found — A12 prebuilt vs A15) | `stop vtservice` after boot + sepolicy rule for `ctl.stop` |
-| `vendor.drm-widevine-hal-1-4` linker loop every ~1 s (`android.hardware.drm@1.0.so` not shipped; then 1.1–1.4 + `libprotobuf-cpp-lite-3.9.1.so` missing; then `execute` denied on magic-mounted libs) | Ships all 5 drm HIDL interface libs + renamed `libprotobuf-cpp-lite-3.9.1.so` into `vendor/lib/`, plus sepolicy allows for `hal_drm_widevine` on `system_file` (read/open/getattr/map/**execute**) |
+| `vendor.drm-widevine-hal-1-4` linker loop every ~1 s (`android.hardware.drm@1.0.so` not shipped; then 1.1–1.4 + `libprotobuf-cpp-lite-3.9.1.so` missing; then `execute` denied on magic-mounted libs) | Ships all 5 drm HIDL interface libs, plus the **genuine stock A12** `libprotobuf-cpp-lite-3.9.1.so` (from Jagatg's stock dump — the ROM's A15 protobuf lacks `InternalSerializeWithCachedSizesToArray` which `libwvhidl.so` needs), into `vendor/lib/`, plus sepolicy allows for `hal_drm_widevine` on `system_file` (read/open/getattr/map/**execute**) |
 | zram/swap sometimes comes up 0 KB | Rescue job: sets `disksize` (960 MiB), `mkswap`, `swapon` if `SwapTotal=0` 40 s after boot |
 
 Separately (on-device, not in module): `pm disable-user --user 0 com.mediatek.telephony` stops the `MtkTelephonyAssist` `NoSuchMethodError: getDataEnabledSettings()` crash loop that killed `com.android.phone` (calls/radio broken).
 
 ### Install
-Kitsune/Magisk app → Install from storage → `ice_fixpack_v1.6.zip` → reboot.
+Kitsune/Magisk app → Install from storage → `ice_fixpack_v1.7.zip` → reboot.
 
 ### Verify after reboot
 ```

@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# ice Fixpack v1.6 - late_start service context
+# ice Fixpack v1.7 - late_start service context
 LOG=/data/local/tmp/ice_fixpack.log
 echo "$(date) fixpack service.sh start" > $LOG
 
