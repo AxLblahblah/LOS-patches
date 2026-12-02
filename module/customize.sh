@@ -1,11 +1,14 @@
 SKIPUNZIP=0
-ui_print "- ice Fixpack v1.5"
+ui_print "- ice Fixpack v1.6"
 ui_print "- mtkpower quarantine + vtservice stop + DRM restore + zram rescue"
 set_perm_recursive "$MODPATH" root root 0755 0644
 set_perm "$MODPATH/service.sh" root root 0755
 N=0
 for L in 1.0 1.1 1.2 1.3 1.4 libprotobuf-cpp-lite-3.9.1; do
-  F="$MODPATH/system/vendor/lib/android.hardware.drm@$L.so"
+  case $L in
+    libprotobuf*) F="$MODPATH/system/vendor/lib/$L.so" ;;
+    *)            F="$MODPATH/system/vendor/lib/android.hardware.drm@$L.so" ;;
+  esac
   if [ -f "$F" ]; then
     set_perm "$F" root root 0644
     N=$((N+1))
