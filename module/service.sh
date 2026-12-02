@@ -301,6 +301,18 @@ echo "$(date) fixpack service.sh start" > $LOG
   echo "$(date) fp diag: libmtee anywhere on device:" >> $LOG
   find /vendor /system -name 'libmtee*' 2>/dev/null >> $LOG
   echo "(empty = libmtee truly absent; stock dump never shipped it either - red herring)" >> $LOG
+  echo "$(date) fp diag: TEE-side evidence (disassembly: -19 is the response status of ioctl(/dev/teei_fp, 0x5402) in the beancpod sender at 0x30F70 of libsl_fp_impl; all local paths return -1000/-1002/-1009):" >> $LOG
+  echo "--- dmesg teei/tz/ut ---" >> $LOG
+  dmesg 2>/dev/null | grep -iE 'teei|tz_vfs|ut_|microtrust|thh|tee ' | tail -60 >> $LOG 2>&1
+  echo "--- /data/vendor/thh (teei_daemon's own dir; TA load state lives here) ---" >> $LOG
+  ls -laR /data/vendor/thh 2>/dev/null | head -60 >> $LOG 2>&1
+  for f in /data/vendor/thh/tee_log/*; do echo "== $f" >> $LOG; tail -20 "$f" 2>/dev/null >> $LOG 2>&1; done
+  echo "--- /dev/silead_stub (stock fp rc chowns it; stock kernel driver creates it - ROM does not) ---" >> $LOG
+  ls -laZ /dev/silead_stub >> $LOG 2>&1
+  echo "--- keymaster/gatekeeper health (TEE discriminator: if these work, TEE is fine and only the fp TA is broken) ---" >> $LOG
+  getprop 2>/dev/null | grep -iE 'keymaster|keymint|gatekeeper' >> $LOG 2>&1
+  ls -laZ /dev/ut_keymaster 2>> $LOG >> $LOG 2>&1
+  dumpsys keystore 2>/dev/null | head -15 >> $LOG 2>&1
   echo "$(date) fp diag: registration check:" >> $LOG
   logcat -d 2>/dev/null | grep -E 'Registered android.hardware.biometrics.fingerprint|must be in VINTF|No valid device|openHal HAL module ok' | tail -5 >> $LOG 2>&1
 ) &
