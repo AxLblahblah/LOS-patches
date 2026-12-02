@@ -2,7 +2,7 @@
 
 Fix modules for **LineageOS 22.2 unofficial (by Jagatg)** on the Redmi A1+ (`ice`, MT6761).
 
-## ice Fixpack v1.7 — `ice_fixpack_v1.7.zip`
+## ice Fixpack v1.8 — `ice_fixpack_v1.8.zip`
 
 Flashable Magisk/Kitsune module. Fixes four ROM bugs:
 
@@ -15,15 +15,23 @@ Flashable Magisk/Kitsune module. Fixes four ROM bugs:
 
 Separately (on-device, not in module): `pm disable-user --user 0 com.mediatek.telephony` stops the `MtkTelephonyAssist` `NoSuchMethodError: getDataEnabledSettings()` crash loop that killed `com.android.phone` (calls/radio broken).
 
+`com.android.phone` `SecurityException: SELinux denied for service` crash (CarrierConfigLoader → `carrier_config` service) is fixed in-module: the ROM labels `carrier_config` as `radio_service` and the `phone` domain lacked `service_manager add`.
+
 ### Install
-Kitsune/Magisk app → Install from storage → `ice_fixpack_v1.7.zip` → reboot.
+Kitsune/Magisk app → Install from storage → `ice_fixpack_v1.8.zip` → reboot.
 
 ### Verify after reboot
 ```
-cat /data/local/tmp/ice_fixpack.log     # all 3 jobs logged
-adb logcat -d | grep -c CANNOT LINK     # expect 0
-free                                    # expect Swap ~937 MB
+cat /data/local/tmp/ice_fixpack.log          # all 4 jobs logged
+adb logcat -d | grep -c 'CANNOT LINK'        # expect 0 (or stale pre-flash hits)
+free                                         # expect Swap ~937 MB
+adb shell ps -A | grep widevine              # HAL process alive
+adb shell su -c 'lshal | grep -i drm'        # IDrmFactory/widevine registered
+adb shell ps -A | grep com.android.phone     # no crash loop
 ```
+NOTE: `dumpsys media.drm` is NOT a valid check on Android 15 — the `media.drm`
+binder service no longer exists; the framework's `DrmHal` talks to the DRM HALs
+directly (AIDL first, HIDL fallback). Test Widevine with a DRM-info app instead.
 
 ### Source
 `module/` contains the unpacked module; the zip is built from it.
