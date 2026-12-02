@@ -51,7 +51,16 @@ echo "$(date) fixpack service.sh start" > $LOG
   fi
 ) &
 
-# 5) fingerprint HAL diagnostics
+# 5) fingerprint: disable debug virtual-fingerprint toggles (framework would
+#    otherwise wait forever for the nonexistent IVirtualHal/virtual on userdebug)
+(
+  sleep 30
+  settings put secure biometric_virtual_enabled 0 >> $LOG 2>&1
+  settings put secure biometric_fingerprint_virtual_enabled 0 >> $LOG 2>&1
+  echo "$(date) fingerprint virtual toggles zeroed" >> $LOG
+) &
+
+# 6) fingerprint HAL diagnostics
 (
   sleep 90
   echo "$(date) fp diag: svc=$(getprop init.svc.vendor.fps_hal) pid=$(pidof android.hardware.biometrics.fingerprint@2.1-service) hwname=$(getprop ro.boot.hwname)" >> $LOG

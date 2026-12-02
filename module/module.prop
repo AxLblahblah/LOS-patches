@@ -1,6 +1,6 @@
 id=ice_fixpack
 name=ice Fixpack
-version=v1.9
-versionCode=10
+version=v2.0
+versionCode=11
 author=axl
-description=ice (Redmi A1+) LOS 22.2 fixes: mtkpower quarantine, vtservice stop, Widevine DRM restore, zram/swap rescue, com.android.phone sepolicy fix, fingerprint HAL restore (ships missing biometrics@2.1-service)
+description=ice (Redmi A1+) LOS 22.2 fixes: mtkpower quarantine, vtservice stop, Widevine DRM restore, zram/swap rescue, com.android.phone sepolicy fix, fingerprint restore (biometrics@2.1-service + config_biometric_sensors RRO overlay)
