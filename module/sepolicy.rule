@@ -42,3 +42,9 @@ allow hal_fingerprint vendor_data_file dir { search write add_name create setatt
 allow hal_fingerprint vendor_data_file file { create open read write getattr setattr unlink }
 allow hal_fingerprint sysfs dir search
 allow hal_fingerprint sysfs file { read open getattr }
+# silead driver chain (fingerprint.silead.default.so + libsl_fp_impl.so) also
+# touches /data/system/silead and /data/silead/fp (system_data_file or unlabeled)
+allow hal_fingerprint system_data_file dir { search write add_name create setattr }
+allow hal_fingerprint system_data_file file { create open read write getattr setattr unlink }
+allow hal_fingerprint unlabeled dir { search write add_name create setattr }
+allow hal_fingerprint unlabeled file { create open read write getattr setattr unlink }

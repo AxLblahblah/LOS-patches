@@ -108,10 +108,11 @@ echo "$(date) fixpack service.sh start" > $LOG
     "allow magisk hal_fingerprint_default process noatsecure" \
     "allow magisk hal_fingerprint_default_exec file { read open getattr map execute }" \
     >> $LOG 2>&1
-  mkdir -p /data/vendor/silead /data/vendor/fpc /data/vendor/goodix 2>> $LOG
-  chown system:system /data/vendor/silead /data/vendor/fpc /data/vendor/goodix 2>> $LOG
-  chmod 0770 /data/vendor/silead 2>> $LOG
+  mkdir -p /data/vendor/silead/config /data/vendor/fpc /data/vendor/goodix /data/silead/fp /data/system/silead 2>> $LOG
+  chown system:system /data/vendor/silead /data/vendor/fpc /data/vendor/goodix /data/silead/fp /data/system/silead 2>> $LOG
+  chmod 0770 /data/vendor/silead /data/vendor/silead/config 2>> $LOG
   chmod 0777 /data/vendor/fpc /data/vendor/goodix 2>> $LOG
+  chmod 0770 /data/silead/fp /data/system/silead 2>> $LOG
   RUNCON=runcon
   command -v runcon >/dev/null 2>&1 || RUNCON="/data/adb/magisk/busybox runcon"
   echo "$(date) fp HAL starting via $RUNCON (svc was empty, .rc never parsed)" >> $LOG
