@@ -61,10 +61,14 @@ echo "$(date) fixpack service.sh start" > $LOG
   echo "$(date) fingerprint virtual toggles zeroed" >> $LOG
 ) &
 
-# 6) fingerprint: runtime-install + enable the config_biometric_sensors RRO.
-#    NEVER ship the overlay in /vendor/overlay: a boot-scanned static framework
-#    overlay with a non-platform signature crash-looped the system on v2.0.
-#    Installing it from late_start means a failure can only be a no-op.
+# 6) fingerprint: enable the config_biometric_sensors RRO, shipped as a
+#    PREINSTALLED non-static overlay magic-mounted at /system/overlay/
+#    fp_overlay.apk. idmap2 refuses to let DATA-installed, self-signed overlays
+#    touch config_biometric_sensors (v3.1 log: 'must be preinstalled, signed
+#    with the same signature as the target, or ...'), but a preinstalled copy
+#    satisfies the 'preinstalled' policy, so no signature tricks are needed.
+#    Non-static (isStatic=false) keeps it safe to scan at boot - it stays
+#    disabled until we enable it here (the v2.0 bootloop was a STATIC overlay).
 (
   i=0
   while [ $i -lt 90 ]; do
@@ -72,27 +76,34 @@ echo "$(date) fixpack service.sh start" > $LOG
     sleep 2; i=$((i+1))
   done
   PKG=com.ice.fixpack.fingerprint
-  NEW=0
-  if ! pm path $PKG >/dev/null 2>&1; then
-    NEW=1
-    cp $MODDIR/fp_overlay.apk /data/local/tmp/ice_fp_overlay.apk >> $LOG 2>&1
-    chmod 644 /data/local/tmp/ice_fp_overlay.apk
-    pm install -r /data/local/tmp/ice_fp_overlay.apk >> $LOG 2>&1
-    rm -f /data/local/tmp/ice_fp_overlay.apk
-  fi
+  P=$(pm path $PKG 2>/dev/null)
+  case "$P" in
+    *data/app*)
+      echo "$(date) fp overlay: v3.1 data-installed leftover found ($P) - removing so the package reverts to its /system/overlay base" >> $LOG
+      pm uninstall $PKG >> $LOG 2>&1
+      rm -f /data/resource-cache/*com.ice.fixpack.fingerprint*idmap 2>> $LOG
+      sleep 3 ;;
+  esac
   cmd overlay enable --user 0 $PKG >> $LOG 2>&1
   ST=$(cmd overlay list 2>/dev/null | grep -i ice.fixpack | tr '\n' ' ')
-  echo "$(date) fp overlay: installed=$(pm path $PKG >/dev/null 2>&1 && echo yes || echo no) state: $ST" >> $LOG
+  PP=$(pm path $PKG 2>/dev/null | head -1)
+  echo "$(date) fp overlay: path=${PP:-none} state: $ST" >> $LOG
   case "$ST" in
     *---*)
       echo "$(date) fp overlay still disabled - idmap/OMS evidence:" >> $LOG
-      logcat -d 2>/dev/null | grep -iE 'idmap|overlay' | grep -viE 'virtual|carrierconfig|xiaomi|DeviceAsWebcam' | tail -25 >> $LOG 2>&1 ;;
+      logcat -d 2>/dev/null | grep -iE 'idmap|overlay' | grep -viE 'virtual|carrierconfig|xiaomi|DeviceAsWebcam|Iconify' | tail -25 >> $LOG 2>&1 ;;
+    "")
+      echo "$(date) fp overlay not visible to PM yet (preinstalled copy needs one more boot after the leftover removal)" >> $LOG ;;
   esac
-  if [ "$NEW" = "1" ] && pm path $PKG >/dev/null 2>&1; then
-    echo "$(date) fp overlay first install OK - soft-restarting framework so FingerprintService builds its sensor list with config_biometric_sensors" >> $LOG
-    sleep 3
-    kill $(pidof system_server) >> $LOG 2>&1
-  fi
+  case "$ST" in
+    "[x]"*)
+      if [ ! -f /data/local/tmp/.ice_fp_restart_done ]; then
+        touch /data/local/tmp/.ice_fp_restart_done
+        echo "$(date) fp overlay ENABLED for the first time - soft-restarting framework so FingerprintService rebuilds its sensor list with config_biometric_sensors" >> $LOG
+        sleep 3
+        kill $(pidof system_server) >> $LOG 2>&1
+      fi ;;
+  esac
 ) &
 
 # 7) fingerprint HAL start: init does NOT parse magic-mounted /vendor/etc/init
@@ -165,18 +176,29 @@ echo "$(date) fixpack service.sh start" > $LOG
   else
     echo "$(date) teei_daemon binary not present in vendor" >> $LOG
   fi
-  # fpexts_hal (vendor.silead.hardware.fingerprintext) is started by init via
-  # 'on boot && ro.boot.hwname=snow' in its stock rc, but dies because the ROM
-  # ships no VINTF entry for it - our manifest fragment now declares it. If it
-  # is still missing at this point, kick it once via ctl.start.
+  # fpexts_hal (vendor.silead.hardware.fingerprintext) is the socket ext layer
+  # the silead impl's TEE command layer talks to over the com_silead_fpext unix
+  # socket - without it silfp_cmd_init fails and open() returns -19/-1 (stock
+  # never shipped libmtee.so, so the ext path is THE command path). init starts
+  # it via 'on boot && ro.boot.hwname=snow' in its stock rc, but the ROM build
+  # lost the file context: stock vendor_file_contexts labels this exact binary
+  # u:object_r:hal_fingerprint_default_exec:s0, the ROM left it vendor_file, so
+  # init refused to start it (no domain transition). We ship our own copy of the
+  # binary at the same path, relabeled at install, and add the init transition
+  # rules; then init's own start (or ctl.start) should work with stock uid/group.
   if ! pidof vendor.silead.hardware.fingerprintext@1.0-service >/dev/null 2>&1; then
-    echo "$(date) fpexts_hal not running - ctl.start" >> $LOG
+    echo "$(date) fpexts_hal not running - ctl.start (init-managed path, binary relabeled hal_fingerprint_default_exec)" >> $LOG
     setprop ctl.start fpexts_hal >> $LOG 2>&1
     sleep 2
-    echo "$(date) fpexts_hal after kick: pid=$(pidof vendor.silead.hardware.fingerprintext@1.0-service)" >> $LOG
-  else
-    echo "$(date) fpexts_hal running pid=$(pidof vendor.silead.hardware.fingerprintext@1.0-service)" >> $LOG
   fi
+  if ! pidof vendor.silead.hardware.fingerprintext@1.0-service >/dev/null 2>&1; then
+    echo "$(date) fpexts_hal still not running - direct launch as uid system via runcon" >> $LOG
+    RUNCON2=runcon
+    command -v runcon >/dev/null 2>&1 || RUNCON2="/data/adb/magisk/busybox runcon"
+    su 1000 -c "nohup $RUNCON2 u:r:hal_fingerprint_default:s0 /vendor/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service >/dev/null 2>&1 &" >> $LOG 2>&1
+    sleep 3
+  fi
+  echo "$(date) fpexts_hal after start attempts: pid=$(pidof vendor.silead.hardware.fingerprintext@1.0-service)" >> $LOG
   magiskpolicy --live \
     "allow magisk hal_fingerprint_default process transition" \
     "allow magisk hal_fingerprint_default process rlimitinh" \
@@ -203,6 +225,8 @@ echo "$(date) fixpack service.sh start" > $LOG
       echo "$(date) fp HAL alive pid=$FPID svc=$(getprop init.svc.vendor.fps_hal)" >> $LOG
       sleep 2
       logcat -d 2>/dev/null | grep -E 'Registered android.hardware.biometrics.fingerprint|must be in VINTF|No valid device|openHal HAL module ok|Can.t open' | tail -10 >> $LOG 2>&1
+      echo "$(date) silead unix sockets (impl<->fpexts com_silead_fpext):" >> $LOG
+      grep -i silead /proc/net/unix >> $LOG 2>&1 || echo "none" >> $LOG
       break
     fi
     wait $FPID 2>/dev/null
@@ -236,13 +260,19 @@ echo "$(date) fixpack service.sh start" > $LOG
   grep -E '^ *49[0-9]|^ *50[0-9]' /proc/devices 2>/dev/null >> $LOG 2>&1
   echo "$(date) fp diag: tee props:" >> $LOG
   getprop 2>/dev/null | grep -iE 'tee|silead' | grep -viE 'site|bus' >> $LOG 2>&1
-  echo "$(date) fp diag: dmesg silead tail:" >> $LOG
-  dmesg 2>/dev/null | grep -iE 'silead' | head -40 >> $LOG 2>&1
+  echo "$(date) fp diag: dmesg silead/fpexts tail:" >> $LOG
+  dmesg 2>/dev/null | grep -iE 'silead|fpexts|silfp' | tail -60 >> $LOG 2>&1
+  echo "$(date) fp diag: ROM selinux contexts for silead/fpexts (confirms lost stock labels):" >> $LOG
+  grep -inE 'silead|fpexts' /vendor/etc/selinux/vendor_hwservice_contexts /vendor/etc/selinux/vendor_file_contexts 2>/dev/null | head -12 >> $LOG 2>&1
+  echo "$(date) fp diag: silead unix sockets:" >> $LOG
+  grep -i silead /proc/net/unix >> $LOG 2>&1 || echo "none" >> $LOG
   echo "$(date) fp diag: silead impl logcat (exact failure lines):" >> $LOG
-  logcat -d 2>/dev/null | grep -iE 'silfp|silead|sl_fp|libmtee|mtee' | grep -viE 'virtual' | tail -60 >> $LOG 2>&1
+  logcat -d 2>/dev/null | grep -iE 'silfp|silead|sl_fp|mtee|fpext|SileadFingerprint|beanpod|Failed to get socket|accept socket|open dev' | grep -viE 'virtual' | tail -60 >> $LOG 2>&1
   echo "$(date) fp diag: tee dev nodes:" >> $LOG
   ls -laZ /dev/teei_client /dev/teei_config /dev/silead_stub 2>> $LOG >> $LOG 2>&1
-  ls -laZ /vendor/lib/libmtee.so /system/lib/libmtee.so /system/lib64/libmtee.so 2>> $LOG >> $LOG 2>&1
+  echo "$(date) fp diag: libmtee anywhere on device:" >> $LOG
+  find /vendor /system -name 'libmtee*' 2>/dev/null >> $LOG
+  echo "(empty = libmtee truly absent; stock dump never shipped it either - red herring)" >> $LOG
   echo "$(date) fp diag: registration check:" >> $LOG
   logcat -d 2>/dev/null | grep -E 'Registered android.hardware.biometrics.fingerprint|must be in VINTF|No valid device|openHal HAL module ok' | tail -5 >> $LOG 2>&1
 ) &

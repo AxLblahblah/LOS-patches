@@ -13,3 +13,12 @@ if [ -f "$FP" ]; then
 else
   echo "$(date) fp service binary missing" >> $LOG
 fi
+
+FE=/vendor/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service
+if [ -f "$FE" ]; then
+  chcon u:object_r:hal_fingerprint_default_exec:s0 "$FE" 2>> $LOG \
+    && echo "$(date) fpexts service relabeled" >> $LOG \
+    || echo "$(date) fpexts service relabel FAILED" >> $LOG
+else
+  echo "$(date) fpexts service binary missing" >> $LOG
+fi
