@@ -1,5 +1,6 @@
 #!/system/bin/sh
-# ice Fixpack v1.8 - late_start service context
+# ice Fixpack v2.4 - late_start service context
+MODDIR=${0%/*}
 LOG=/data/local/tmp/ice_fixpack.log
 echo "$(date) fixpack service.sh start" > $LOG
 
@@ -72,7 +73,7 @@ echo "$(date) fixpack service.sh start" > $LOG
   done
   PKG=com.ice.fixpack.fingerprint
   if ! pm path $PKG >/dev/null 2>&1; then
-    cp $MODPATH/fp_overlay.apk /data/local/tmp/ice_fp_overlay.apk >> $LOG 2>&1
+    cp $MODDIR/fp_overlay.apk /data/local/tmp/ice_fp_overlay.apk >> $LOG 2>&1
     chmod 644 /data/local/tmp/ice_fp_overlay.apk
     pm install -r /data/local/tmp/ice_fp_overlay.apk >> $LOG 2>&1
     rm -f /data/local/tmp/ice_fp_overlay.apk
@@ -117,7 +118,14 @@ echo "$(date) fixpack service.sh start" > $LOG
   command -v runcon >/dev/null 2>&1 || RUNCON="/data/adb/magisk/busybox runcon"
   echo "$(date) fp HAL starting via $RUNCON (svc was empty, .rc never parsed)" >> $LOG
   nohup $RUNCON u:r:hal_fingerprint_default:s0 /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service >> $LOG 2>&1 &
+  FPID=$!
   sleep 5
+  if kill -0 $FPID 2>/dev/null; then
+    echo "$(date) fp HAL alive pid=$FPID svc=$(getprop init.svc.vendor.fps_hal)" >> $LOG
+  else
+    wait $FPID 2>/dev/null
+    echo "$(date) fp HAL DIED immediately rc=$? - see stderr lines above" >> $LOG
+  fi
   echo "$(date) fp HAL after start: pid=$(pidof android.hardware.biometrics.fingerprint@2.1-service) svc=$(getprop init.svc.vendor.fps_hal)" >> $LOG
 ) &
 

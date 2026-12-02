@@ -2,7 +2,7 @@
 
 Fix modules for **LineageOS 22.2 unofficial (by Jagatg)** on the Redmi A1+ (`ice`, MT6761).
 
-## ice Fixpack v2.3 — `ice_fixpack_v2.3.zip`
+## ice Fixpack v2.4 — `ice_fixpack_v2.4.zip`
 
 Flashable Magisk/Kitsune module. Fixes four ROM bugs:
 
@@ -25,7 +25,8 @@ Separately (on-device, not in module): `pm disable-user --user 0 com.mediatek.te
 `com.android.phone` `SecurityException: SELinux denied for service` crash (CarrierConfigLoader → `carrier_config` service) is fixed in-module: the ROM labels `carrier_config` as `radio_service` and the `phone` domain lacked `service_manager add`.
 
 ### Install
-Kitsune/Magisk app → Install from storage → `ice_fixpack_v2.3.zip` → reboot.
+Kitsune/Magisk app → Install from storage → `ice_fixpack_v2.4.zip` → reboot.
+(v2.4 fix: `service.sh` used the installer-only `$MODPATH` variable in boot context — the overlay copy got an empty path, so `pm install` always failed; boot scripts must use `MODDIR=${0%/*}`. The fp HAL start job now also logs the child exit code to pinpoint why the process died.
 
 ### Verify after reboot
 ```
