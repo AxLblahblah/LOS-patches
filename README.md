@@ -2,7 +2,7 @@
 
 Fix modules for **LineageOS 22.2 unofficial (by Jagatg)** on the Redmi A1+ (`ice`, MT6761).
 
-## ice Fixpack v2.0 — `ice_fixpack_v2.0.zip`
+## ice Fixpack v2.1 — `ice_fixpack_v2.1.zip`
 
 Flashable Magisk/Kitsune module. Fixes four ROM bugs:
 
@@ -13,7 +13,8 @@ Flashable Magisk/Kitsune module. Fixes four ROM bugs:
 | `vendor.drm-widevine-hal-1-4` linker loop every ~1 s (`android.hardware.drm@1.0.so` not shipped; then 1.1–1.4 + `libprotobuf-cpp-lite-3.9.1.so` missing; then `execute` denied on magic-mounted libs) | Ships all 5 drm HIDL interface libs, plus the **genuine stock A12** `libprotobuf-cpp-lite-3.9.1.so` (from Jagatg's stock dump — the ROM's A15 protobuf lacks `InternalSerializeWithCachedSizesToArray` which `libwvhidl.so` needs), into `vendor/lib/`, plus sepolicy allows for `hal_drm_widevine` on `system_file` (read/open/getattr/map/**execute**) |
 | zram/swap sometimes comes up 0 KB | Rescue job: sets `disksize` (960 MiB), `mkswap`, `swapon` if `SwapTotal=0` 40 s after boot |
 | Fingerprint not detected (Redmi A1+ HAS a rear sensor): ROM is missing `android.hardware.biometrics.fingerprint@2.1-service` + its interface lib (dropped from Jagatg's proprietary tree; stock dump has them) | Ships the HAL binary, `android.hardware.biometrics.fingerprint@2.1.so`, an init `.rc` (always starts `vendor.fps_hal`, no hwname condition), and the `android.hardware.fingerprint` feature xml; `post-fs-data.sh` relabels the HAL binary to `hal_fingerprint_default_exec`; sepolicy allows `hal_fingerprint` on the magic-mounted interface lib.
-    Plus: the ROM's `config_biometric_sensors` framework resource is empty (no entry in Jagatg's device tree), so `AuthService` registers no sensors even with the HAL running — v2.0 ships a static RRO overlay (`system/vendor/overlay/ice_fingerprint_overlay.apk`, targets `android`, sets `config_biometric_sensors` = `0:2:15`) and zeroes the debug `biometric_virtual_enabled` toggles that make userdebug builds probe the nonexistent `IVirtualHal/virtual` |
+    Plus: the ROM's `config_biometric_sensors` framework resource is empty (no entry in Jagatg's device tree), so `AuthService` registers no sensors even with the HAL running — the module ships a non-static RRO (`fp_overlay.apk`, targets `android`, sets `config_biometric_sensors` = `0:2:15`) and zeroes the debug `biometric_virtual_enabled` toggles that make userdebug builds probe the nonexistent `IVirtualHal/virtual`.
+    The overlay is **installed at runtime** from `service.sh` (`pm install` + `cmd overlay enable`, after `system_server` is up) — v2.0 shipped it as a boot-scanned overlay in `/vendor/overlay` and that **bootlooped the device**: a self-signed framework RRO present during early boot scan is unsafe, and a runtime install turns any overlay failure into a harmless no-op |
 
 Note on mtkpower: the binary also serves `android.hardware.power@1.3::IPower` (the device's only framework power HAL — see `hardware/power/service/main/service.cpp` in the MTK opensource tree), so replacing it with a stub is NOT safe; quarantine (renice 19 + CPU3 pin) stays the module-side mitigation.
 
@@ -22,7 +23,7 @@ Separately (on-device, not in module): `pm disable-user --user 0 com.mediatek.te
 `com.android.phone` `SecurityException: SELinux denied for service` crash (CarrierConfigLoader → `carrier_config` service) is fixed in-module: the ROM labels `carrier_config` as `radio_service` and the `phone` domain lacked `service_manager add`.
 
 ### Install
-Kitsune/Magisk app → Install from storage → `ice_fixpack_v2.0.zip` → reboot.
+Kitsune/Magisk app → Install from storage → `ice_fixpack_v2.1.zip` → reboot.
 
 ### Verify after reboot
 ```
@@ -32,6 +33,8 @@ free                                         # expect Swap ~937 MB
 adb shell ps -A | grep widevine              # HAL process alive
 adb shell su -c 'lshal | grep -i drm'        # IDrmFactory/widevine registered
 adb shell ps -A | grep com.android.phone     # no crash loop
+cmd overlay list | grep -i ice.fixpack       # fp overlay: x=com.ice.fixpack.fingerprint
+cat /data/local/tmp/ice_fixpack.log | grep 'fp overlay'   # installed=yes + state
 ```
 NOTE: `dumpsys media.drm` is NOT a valid check on Android 15 — the `media.drm`
 binder service no longer exists; the framework's `DrmHal` talks to the DRM HALs

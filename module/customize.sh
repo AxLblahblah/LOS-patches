@@ -1,5 +1,5 @@
 SKIPUNZIP=0
-ui_print "- ice Fixpack v2.0"
+ui_print "- ice Fixpack v2.1"
 ui_print "- mtkpower quarantine + vtservice stop + DRM restore + zram rescue + fingerprint HAL"
 set_perm_recursive "$MODPATH" root root 0755 0644
 set_perm "$MODPATH/service.sh" root root 0755
@@ -21,3 +21,8 @@ else
 fi
 set_perm "$MODPATH/system/vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service" root root 0755
 set_perm "$MODPATH/post-fs-data.sh" root root 0755
+if [ -f "$MODPATH/fp_overlay.apk" ]; then
+  ui_print "- fingerprint overlay apk present (runtime-installed, not boot-scanned)"
+else
+  ui_print "! WARNING: fp_overlay.apk missing - fingerprint needs manual setup"
+fi

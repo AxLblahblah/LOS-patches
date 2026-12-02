@@ -60,7 +60,28 @@ echo "$(date) fixpack service.sh start" > $LOG
   echo "$(date) fingerprint virtual toggles zeroed" >> $LOG
 ) &
 
-# 6) fingerprint HAL diagnostics
+# 6) fingerprint: runtime-install + enable the config_biometric_sensors RRO.
+#    NEVER ship the overlay in /vendor/overlay: a boot-scanned static framework
+#    overlay with a non-platform signature crash-looped the system on v2.0.
+#    Installing it from late_start means a failure can only be a no-op.
+(
+  i=0
+  while [ $i -lt 60 ]; do
+    pm path com.android.settings >/dev/null 2>&1 && break
+    sleep 2; i=$((i+1))
+  done
+  PKG=com.ice.fixpack.fingerprint
+  if ! pm path $PKG >/dev/null 2>&1; then
+    cp $MODPATH/fp_overlay.apk /data/local/tmp/ice_fp_overlay.apk >> $LOG 2>&1
+    chmod 644 /data/local/tmp/ice_fp_overlay.apk
+    pm install -r /data/local/tmp/ice_fp_overlay.apk >> $LOG 2>&1
+    rm -f /data/local/tmp/ice_fp_overlay.apk
+  fi
+  cmd overlay enable --user 0 $PKG >> $LOG 2>&1
+  echo "$(date) fp overlay: installed=$(pm path $PKG >/dev/null 2>&1 && echo yes || echo no) state: $(cmd overlay list 2>/dev/null | grep -i ice.fixpack | tr '\n' ' ')" >> $LOG
+) &
+
+# 7) fingerprint HAL diagnostics
 (
   sleep 90
   echo "$(date) fp diag: svc=$(getprop init.svc.vendor.fps_hal) pid=$(pidof android.hardware.biometrics.fingerprint@2.1-service) hwname=$(getprop ro.boot.hwname)" >> $LOG
@@ -70,7 +91,7 @@ echo "$(date) fixpack service.sh start" > $LOG
   logcat -d 2>/dev/null | grep -iE 'fingerprint|fps_hal|silead' | tail -15 >> $LOG 2>&1
 ) &
 
-# 4) DRM mount diagnostics: is the shipped lib visible and linkable?
+# 8) DRM mount diagnostics: is the shipped lib visible and linkable?
 (
   sleep 60
   echo "$(date) drm diag: /vendor/lib listing:" >> $LOG
