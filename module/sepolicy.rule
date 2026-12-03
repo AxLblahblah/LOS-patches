@@ -90,10 +90,3 @@ allow hal_fingerprint_default vendor_file file { getattr read open map execute e
 # was lost with the rest of the stock contexts) fall back to default_android_hwservice
 allow hal_fingerprint_default default_android_hwservice hwservice_manager { add find }
 allow hal_fingerprint_default hal_fingerprint_default unix_stream_socket { create bind setattr getattr getopt setopt read write connectto shutdown }
-# mtkpower stub (v3.12): the stub is a shell script exec'd by init under the
-# stock mtk_hal_power domain (same exec label + transition as the real HAL).
-# The domain must exec /system/bin/sh, sleep and setprop (system_file) without
-# a domain transition; stock vendor sepolicy has no execute on system_file for
-# it (verified in the dump's vendor_sepolicy.cil), so grant it here. Prop set
-# on vendor.powerhal.* is already allowed by stock policy.
-allow mtk_hal_power system_file file { read open getattr map execute execute_no_trans }

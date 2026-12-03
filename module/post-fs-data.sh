@@ -77,13 +77,19 @@ fi
 ls -laZ /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service \
   /vendor/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service >> $LOG 2>&1
 
-MP=/vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service
-if [ -f "$MP" ]; then
-  chmod 0755 "$MP" 2>> $LOG
-  chcon u:object_r:mtk_hal_power_exec:s0 "$MP" 2>> $LOG \
-    && echo "$(date) mtkpower: stub relabeled mtk_hal_power_exec" >> $LOG \
-    || echo "$(date) mtkpower: stub relabel FAILED" >> $LOG
-  ls -laZ "$MP" >> $LOG 2>&1
-else
-  echo "$(date) mtkpower: stub binary missing" >> $LOG
+
+# mtkpower boost-denial (OPT-IN): the v3.12 binary stub wedge-bootlooped the
+# phone (system_server's MTK framework blocks on a missing IMtkPower), so the
+# REAL HAL must keep running. This experiment instead removes the HAL's write
+# access to the perfmgr/cpu boost knobs via magiskpolicy deny (= allow-rule
+# removal in the live policy). Runs in post-fs-data, before class hal starts.
+# Cannot wedge boot: the HAL still registers IMtkPower; only its boost writes
+# fail (EINVAL). Activate: touch /data/local/tmp/.ice_mtkpower_noboost
+# Deactivate: rm /data/local/tmp/.ice_mtkpower_noboost && reboot
+if [ -f /data/local/tmp/.ice_mtkpower_noboost ]; then
+  echo "$(date) mtkpower: boost-deny marker found - applying magiskpolicy denies" >> $LOG
+  magiskpolicy --live "deny mtk_hal_power proc_perfmgr file write" \
+                      "deny mtk_hal_power sysfs_devices_system_cpu file write" \
+                      "deny mtk_hal_power sysfs_mtk_core_ctl file write" >> $LOG 2>&1
+  echo "$(date) mtkpower: boost-denial applied (HAL still running, knobs unwritable)" >> $LOG
 fi
