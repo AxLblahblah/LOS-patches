@@ -78,18 +78,24 @@ ls -laZ /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service \
   /vendor/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service >> $LOG 2>&1
 
 
-# mtkpower boost-denial (OPT-IN): the v3.12 binary stub wedge-bootlooped the
-# phone (system_server's MTK framework blocks on a missing IMtkPower), so the
-# REAL HAL must keep running. This experiment instead removes the HAL's write
-# access to the perfmgr/cpu boost knobs via magiskpolicy deny (= allow-rule
-# removal in the live policy). Runs in post-fs-data, before class hal starts.
-# Cannot wedge boot: the HAL still registers IMtkPower; only its boost writes
-# fail (EINVAL). Activate: touch /data/local/tmp/.ice_mtkpower_noboost
+# mtkpower full neutralization (OPT-IN): the v3.12 binary stub wedge-bootlooped
+# the phone (system_server's MTK framework blocks on a missing IMtkPower), so
+# the REAL HAL must keep running - but the user wants it ENTIRELY out of the
+# CPU's way, not just boost-dampened. magiskpolicy deny (= allow-rule removal
+# in the live policy) strips the mtk_hal_power domain of every file write to
+# /proc and /sys: perfmgr, cpufreq, core_ctl, thermal knob writes, all fail
+# from the moment the HAL starts, so it can neither boost NOR throttle NOR
+# re-pin frequencies. Runs in post-fs-data, before class hal starts. Cannot
+# wedge boot: the HAL still registers IMtkPower; every write it attempts just
+# returns EACCES. Non-file actions (hwservice add, binder) are untouched.
+# Activate: touch /data/local/tmp/.ice_mtkpower_noboost
 # Deactivate: rm /data/local/tmp/.ice_mtkpower_noboost && reboot
 if [ -f /data/local/tmp/.ice_mtkpower_noboost ]; then
-  echo "$(date) mtkpower: boost-deny marker found - applying magiskpolicy denies" >> $LOG
-  magiskpolicy --live "deny mtk_hal_power proc_perfmgr file write" \
+  echo "$(date) mtkpower: neutralize marker found - stripping ALL proc/sysfs write access" >> $LOG
+  magiskpolicy --live "deny mtk_hal_power proc file write" \
+                      "deny mtk_hal_power proc_perfmgr file write" \
+                      "deny mtk_hal_power sysfs file write" \
                       "deny mtk_hal_power sysfs_devices_system_cpu file write" \
                       "deny mtk_hal_power sysfs_mtk_core_ctl file write" >> $LOG 2>&1
-  echo "$(date) mtkpower: boost-denial applied (HAL still running, knobs unwritable)" >> $LOG
+  echo "$(date) mtkpower: neutralized (HAL registered but cannot touch proc/sysfs)" >> $LOG
 fi
