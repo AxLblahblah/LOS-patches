@@ -333,10 +333,14 @@ echo "$(date) fixpack service.sh start" > $LOG
   command -v runcon >/dev/null 2>&1 || RC="/data/adb/magisk/busybox runcon"
   nohup $RC u:r:hal_fingerprint_default:s0 /vendor/bin/hw/$HAL >> $LOG 2>&1 &
   sleep 10
+  CPID=$(pidof $HAL)
+  echo "$(date) fp tee capture: relaunched pid=$CPID uid=$(stat -c %u /proc/$CPID 2>/dev/null) scontext=$(cat /proc/$CPID/attr/current 2>/dev/null)" >> $LOG
   echo "$(date) fp tee capture: daemon vfs/TA evidence (mTEE/TZ_VFS):" >> $LOG
   logcat -d 2>/dev/null | grep -iE 'mTEE|TZ_VFS|silead|silfp|beanpod|teei_fp' | grep -viE 'virtual|Iconify' | tail -80 >> $LOG 2>&1
   echo "--- kernel TZ_LOG / teei tail ---" >> $LOG
   dmesg 2>/dev/null | grep -iE 'TZ_LOG|teei_fp|silead|silfp' | tail -40 >> $LOG 2>&1
+  echo "--- avc denials in capture window (SELinux would show here if the relaunched HAL is denied device access) ---" >> $LOG
+  dmesg 2>/dev/null | grep -i 'avc' | tail -20 >> $LOG 2>&1
   echo "--- /data/vendor/thh/tee_log ---" >> $LOG
   ls -la /data/vendor/thh/tee_log >> $LOG 2>&1
   for f in /data/vendor/thh/tee_log/*; do echo "== $f" >> $LOG; tail -30 "$f" 2>/dev/null >> $LOG 2>&1; done

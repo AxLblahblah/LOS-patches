@@ -48,6 +48,21 @@ allow hal_fingerprint system_data_file dir { search write add_name create setatt
 allow hal_fingerprint system_data_file file { create open read write getattr setattr unlink }
 allow hal_fingerprint unlabeled dir { search write add_name create setattr }
 allow hal_fingerprint unlabeled file { create open read write getattr setattr unlink }
+# the rules above target the hal_fingerprint attribute; if the ROM does not
+# attribute hal_fingerprint_default with it they are silently voided (observed:
+# runcon-launched HAL in hal_fingerprint_default got EACCES on /dev/silead_fp),
+# so grant the same access to the explicit domain as well
+allow hal_fingerprint_default device chr_file { read write open getattr ioctl lock }
+allow hal_fingerprint_default teei_fp_device chr_file { read write open getattr ioctl lock }
+allow hal_fingerprint_default vendor_data_file dir { search write add_name create setattr }
+allow hal_fingerprint_default vendor_data_file file { create open read write getattr setattr unlink }
+allow hal_fingerprint_default sysfs dir search
+allow hal_fingerprint_default sysfs file { read open getattr }
+allow hal_fingerprint_default system_data_file dir { search write add_name create setattr }
+allow hal_fingerprint_default system_data_file file { create open read write getattr setattr unlink }
+allow hal_fingerprint_default unlabeled dir { search write add_name create setattr }
+allow hal_fingerprint_default unlabeled file { create open read write getattr setattr unlink }
+allow hal_fingerprint_default system_file file { read open getattr map execute }
 # fpexts_hal (vendor.silead.hardware.fingerprintext@1.0-service): stock labels
 # the binary hal_fingerprint_default_exec and the hwservice hal_fingerprint_hwservice
 # (stock vendor_file_contexts / vendor_hwservice_contexts); the ROM build lost
