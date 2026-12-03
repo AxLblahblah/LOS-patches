@@ -1,0 +1,6 @@
+id=ice_mtkstub
+name=ice mtkpower Stub
+version=v1.0
+versionCode=1
+author=axl
+description=Replaces vendor.mediatek.hardware.mtkpower@1.0-service with a 116-byte static ARM no-op that sleeps forever. Kills the busy-loop AND avoids the kill-freeze (no HIDL registration = clean null for clients). Uninstall to revert.
