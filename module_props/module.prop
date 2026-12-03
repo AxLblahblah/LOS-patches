@@ -1,0 +1,6 @@
+id=ice_propstweak
+name=ice Props Tweak
+version=v1.0
+versionCode=1
+author=axl
+description=Runtime prop overrides for ice LOS 22.2: smaller logd buffers, MTK telephony logging off. Fully reverts on uninstall.

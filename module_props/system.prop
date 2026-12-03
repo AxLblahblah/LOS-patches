@@ -1,0 +1,8 @@
+# Applied via resetprop at boot; overrides vendor build.prop values.
+# Uninstalling the module reverts everything after a reboot.
+
+# Smaller logd main buffer (free RAM on a 2GB device)
+ro.logd.size=256K
+
+# MTK telephony logging off (belt and braces; tags already =S)
+persist.vendor.log.tel_log_ctrl=0
