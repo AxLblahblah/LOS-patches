@@ -64,17 +64,26 @@ echo "$(date) fixpack service.sh start" > $LOG
   echo "$(date) fingerprint virtual toggles zeroed" >> $LOG
 ) &
 
-# 6) fingerprint: enable the config_biometric_sensors RRO, shipped as a
-#    PREINSTALLED non-static overlay magic-mounted at /vendor/overlay/
-#    fp_overlay.apk (v3.2 log: a /system/overlay copy was never registered by
-#    PM - path=none after the data-leftover revert - so the apk moved to the
-#    standard OEM RRO dir /vendor/overlay). idmap2 refuses to let DATA-installed,
-#    self-signed overlays touch config_biometric_sensors (v3.1 log: 'must be
-#    preinstalled, signed with the same signature as the target, or ...'), but
-#    a preinstalled copy satisfies the 'preinstalled' policy, so no signature
-#    tricks are needed. Non-static (isStatic=false) keeps it safe to scan at
-#    boot - it stays disabled until we enable it here (the v2.0 bootloop was a
-#    STATIC overlay).
+# 6) fingerprint: config_biometric_sensors RRO, shipped as a PREINSTALLED
+#    STATIC overlay magic-mounted at /vendor/overlay/fp_overlay.apk (v3.2 log:
+#    a /system/overlay copy was never registered by PM - path=none after the
+#    data-leftover revert - so the apk moved to the standard OEM RRO dir
+#    /vendor/overlay). idmap2 refuses to let DATA-installed, self-signed
+#    overlays touch config_biometric_sensors (v3.1 log: 'must be preinstalled,
+#    signed with the same signature as the target, or ...'), but a preinstalled
+#    copy satisfies the 'preinstalled' policy, so no signature tricks are
+#    needed. v3.9 log proved a MUTABLE overlay never delivers its value to
+#    system_server on this ROM: FingerprintService's registration at 13:39:14
+#    saw an empty HIDL config (addHidlSensors never ran) and dead-ended on the
+#    framework's auto-appended 'virtual' instance, even though the overlay was
+#    STATE_ENABLED with a valid idmap - the mutable enable state is only
+#    enacted after system_server already read the resource. v3.10 flips
+#    isStatic=true (priority 10, parser range 0-9999): like the ROM's own
+#    working static framework overlays (com.xiaomi.ice.frameworkresoverlay,
+#    priority 0/1) a static overlay is force-enabled at PM scan time, BEFORE
+#    system_server loads framework resources. The v2.0 bootloop was a
+#    broken overlay, not staticness itself. 'cmd overlay enable' below is
+#    now a harmless no-op kept for safety.
 (
   i=0
   while [ $i -lt 90 ]; do
@@ -354,7 +363,7 @@ echo "$(date) fixpack service.sh start" > $LOG
   echo -n 'grep 0:2:15 in /vendor/overlay/fp_overlay.apk: ' >> $LOG
   grep -ac '0:2:15' /vendor/overlay/fp_overlay.apk >> $LOG 2>&1
   echo "idmap2 dump of our idmap:" >> $LOG
-  idmap2 dump --idmap /data/resource-cache/vendor@overlay@fp_overlay.apk@idmap 2>&1 | head -20 >> $LOG 2>&1
+  idmap2 dump --idmap-path /data/resource-cache/vendor@overlay@fp_overlay.apk@idmap 2>&1 | head -20 >> $LOG 2>&1
   for OVL in com.ice.fixpack.fingerprint com.xiaomi.ice.frameworkresoverlay com.xiaomi.ice.frameworkresoverlayext; do
     echo "== cmd overlay dump $OVL" >> $LOG
     cmd overlay dump $OVL 2>&1 | head -20 >> $LOG 2>&1
