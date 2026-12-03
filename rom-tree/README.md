@@ -1,13 +1,16 @@
-# Building the ice ROM with fingerprint support (Redmi A1/A1+ / POCO C50, mt6761)
+# Building the ice ROM with fingerprint support and working wired audio
+(Redmi A1/A1+ / POCO C50, mt6761)
 
-This kit bakes the fingerprint fix into the ROM itself. Everything in it was
-proven working on-device through the fixpack module (v3.7-v3.11); the jag
-tree (`Jagatg/android_device_xiaomi_ice`, branch `lineage-22.2`) is missing
-exactly five pieces, all provided here:
+This kit bakes the fingerprint fix and the wired-headset fix into the ROM
+itself. The fingerprint pieces were proven working on-device through the
+fixpack module (v3.7-v3.11); the jag tree
+(`Jagatg/android_device_xiaomi_ice`, branch `lineage-22.2`) is missing
+exactly six pieces, all provided here:
 
 | Missing in tree | Consequence | Kit file |
 |---|---|---|
 | `config_biometric_sensors` value (LOS declares it empty) | FingerprintService registry empty forever, virtual-instance dead-end (v3.9 log) | `framework-config/rro/` |
+| `config_useDevInputEventForAudioJack` (AOSP default false) | WiredAccessoryManager never told about jack events; 3.5mm headsets never detected (on-device verified: kernel fires EV_SW, framework deaf) | `framework-config/` (same overlay, `bools.xml`) |
 | fp HAL init `.rc` | init never starts `vendor.fps_hal` | `init/android.hardware.biometrics.fingerprint@2.1-service.rc` |
 | fpexts init `.rc` | init never starts `fpexts_hal` | `init/vendor.silead.hardware.fingerprintext@1.0-service.rc` |
 | fpexts `file_contexts` label | init refuses to start it (`vendor_file` context) | append to `sepolicy/vendor/file_contexts` |
@@ -49,7 +52,7 @@ Then fetch the jag trees (lineage.dependencies is picked up automatically by
 Fork `android_device_xiaomi_ice` (and any others you change) on GitHub first,
 then clone your forks into those paths.
 
-## 3. Integrate the kit (five edits)
+## 3. Integrate the kit (six edits)
 
 ### 3.1 config_biometric_sensors RRO
 
