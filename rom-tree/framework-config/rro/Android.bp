@@ -1,0 +1,25 @@
+// Framework-res overlay for the ice tree, carrying two fixes:
+//
+// 1. config_biometric_sensors = 0:2:15 - delivers the fingerprint sensor
+//    config to system_server, the piece the ROM build is missing (LOS
+//    declares the array empty; the framework then dead-ends on the
+//    auto-appended 'virtual' AIDL instance and the registry stays empty).
+//
+// 2. config_useDevInputEventForAudioJack = true - without it,
+//    InputManagerService.notifySwitch drops every jack switch event and
+//    WiredAccessoryManager never reports a wired headset to AudioService
+//    (see overlay/res/values/bools.xml for the full on-device evidence).
+//
+// Matches the tree's existing rro_overlay/ module style (see
+// rro_overlay/FrameworkResOverlayAnim). Static-ness comes from
+// android:isStatic in AndroidManifest.xml - force-enabled at PM scan, before
+// system_server reads framework resources, exactly like the vendor auto-RROs.
+//
+// Wire up in device.mk:
+//   PRODUCT_PACKAGES += FingerprintFrameworkRes
+
+runtime_resource_overlay {
+    name: "FingerprintFrameworkRes",
+    product_specific: true,
+    aaptflags: ["--keep-raw-values"],
+}

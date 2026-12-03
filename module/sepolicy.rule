@@ -4,3 +4,89 @@ allow su ctl_default_prop property_service set
 allow magisk ctl_default_prop property_service set
 allow su sysfs * *
 allow magisk sysfs * *
+# widevine HAL may need to load the 1.0 interface lib from /system or from a
+# magic-mounted module file labeled system_file
+allow hal_drm_widevine system_file file read
+allow hal_drm_widevine system_file file open
+allow hal_drm_widevine system_file file getattr
+allow hal_drm_widevine system_file file map
+allow hal_drm_widevine system_file file execute
+# /system/lib copies of the drm HIDL interface libs are labeled system_lib_file
+allow hal_drm_widevine system_lib_file file read
+allow hal_drm_widevine system_lib_file file open
+allow hal_drm_widevine system_lib_file file getattr
+allow hal_drm_widevine system_lib_file file map
+# com.android.phone registers the carrier_config service; on this ROM it is
+# labeled radio_service (see /system/etc/selinux/plat_service_contexts) and
+# the phone domain lacks the add permission -> SecurityException crash loop
+allow phone radio_service service_manager add
+# fingerprint HAL (android.hardware.biometrics.fingerprint@2.1-service) shipped
+# via magic mount; its interface lib lands in /vendor/lib labeled system_file
+allow hal_fingerprint system_file file read
+allow hal_fingerprint system_file file open
+allow hal_fingerprint system_file file getattr
+allow hal_fingerprint system_file file map
+allow hal_fingerprint system_file file execute
+# fingerprint HAL started from service.sh via runcon (init never parses the
+# magic-mounted .rc): transition magisk -> hal_fingerprint_default
+allow magisk hal_fingerprint_default process transition
+allow magisk hal_fingerprint_default process rlimitinh
+allow magisk hal_fingerprint_default process siginh
+allow magisk hal_fingerprint_default process noatsecure
+allow magisk hal_fingerprint_default_exec file { read open getattr map execute }
+# HAL runtime access: /dev/silead_fp + tee node are labeled device/teei_fp_device,
+# sensor data dirs under /data/vendor are vendor_data_file, spi controls are sysfs
+allow hal_fingerprint device chr_file { read write open getattr ioctl lock }
+allow hal_fingerprint teei_fp_device chr_file { read write open getattr ioctl lock }
+allow hal_fingerprint vendor_data_file dir { search write add_name create setattr }
+allow hal_fingerprint vendor_data_file file { create open read write getattr setattr unlink }
+allow hal_fingerprint sysfs dir search
+allow hal_fingerprint sysfs file { read open getattr }
+# silead driver chain (fingerprint.silead.default.so + libsl_fp_impl.so) also
+# touches /data/system/silead and /data/silead/fp (system_data_file or unlabeled)
+allow hal_fingerprint system_data_file dir { search write add_name create setattr }
+allow hal_fingerprint system_data_file file { create open read write getattr setattr unlink }
+allow hal_fingerprint unlabeled dir { search write add_name create setattr }
+allow hal_fingerprint unlabeled file { create open read write getattr setattr unlink }
+# the rules above target the hal_fingerprint attribute; if the ROM does not
+# attribute hal_fingerprint_default with it they are silently voided (observed:
+# runcon-launched HAL in hal_fingerprint_default got EACCES on /dev/silead_fp),
+# so grant the same access to the explicit domain as well
+allow hal_fingerprint_default device chr_file { read write open getattr ioctl lock }
+allow hal_fingerprint_default teei_fp_device chr_file { read write open getattr ioctl lock }
+allow hal_fingerprint_default vendor_data_file dir { search write add_name create setattr }
+allow hal_fingerprint_default vendor_data_file file { create open read write getattr setattr unlink }
+allow hal_fingerprint_default sysfs dir search
+allow hal_fingerprint_default sysfs file { read open getattr }
+allow hal_fingerprint_default system_data_file dir { search write add_name create setattr }
+allow hal_fingerprint_default system_data_file file { create open read write getattr setattr unlink }
+allow hal_fingerprint_default unlabeled dir { search write add_name create setattr }
+allow hal_fingerprint_default unlabeled file { create open read write getattr setattr unlink }
+allow hal_fingerprint_default system_file file { read open getattr map execute }
+# v3.6 log: any uid-0 context in this domain (e.g. a stray direct launch) hits
+# avc denied { dac_override } on the 0660 system:system /dev/silead_fp node;
+# belt-and-braces so the domain can also run as root if ever needed
+allow hal_fingerprint_default self:capability dac_override
+# v3.7 log: HAL now opens/registers (uid system fix worked) but init denies the
+# impl's set of vendor.silead.fp.ext.enable from hal_fingerprint_default
+allow hal_fingerprint_default vendor_default_prop property_service set
+# fpexts_hal (vendor.silead.hardware.fingerprintext@1.0-service): stock labels
+# the binary hal_fingerprint_default_exec and the hwservice hal_fingerprint_hwservice
+# (stock vendor_file_contexts / vendor_hwservice_contexts); the ROM build lost
+# both, so init refused to start it (no domain transition from init on
+# vendor_file). Our copy is relabeled at install; these rules let init start it
+# as hal_fingerprint_default exactly like stock, and let the impl <-> fpexts
+# ext layer talk over the com_silead_fpext unix socket.
+type_transition init hal_fingerprint_default_exec process hal_fingerprint_default
+allow init hal_fingerprint_default process { transition siginh rlimitinh noatsecure }
+allow init hal_fingerprint_default_exec file { read open getattr map execute }
+allow hal_fingerprint_default hal_fingerprint_hwservice hwservice_manager { add find }
+# v3.2 log: the magic-mount view of the fpexts binary keeps the target file's
+# vendor_file label (replaced-file case), so the su-1000 runcon launch died on
+# avc denied { entrypoint } tcontext=u:object_r:vendor_file:s0. Allow the HAL
+# domain to exec vendor_file-type files directly - works regardless of label.
+allow hal_fingerprint_default vendor_file file { getattr read open map execute entrypoint }
+# interfaces missing from the ROM's vendor_hwservice_contexts (the silead entry
+# was lost with the rest of the stock contexts) fall back to default_android_hwservice
+allow hal_fingerprint_default default_android_hwservice hwservice_manager { add find }
+allow hal_fingerprint_default hal_fingerprint_default unix_stream_socket { create bind setattr getattr getopt setopt read write connectto shutdown }

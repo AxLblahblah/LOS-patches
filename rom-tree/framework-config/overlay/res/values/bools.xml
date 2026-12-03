@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wired headset (3.5mm jack) detection. AOSP default is false; the jag
+         tree does not set it in any framework overlay. With false,
+         InputManagerService.notifySwitch drops every EV_SW jack event
+         (SW_HEADPHONE_INSERT / SW_MICROPHONE_INSERT) and never calls
+         WiredAccessoryManager, and the extcon path is dead code
+         (ExtconUEventObserver gated with "&& false") - so with no
+         /sys/class/switch/h2w and no accdet extcon node, nothing ever tells
+         AudioService a headset is plugged. Verified on-device: getevent on
+         /dev/input/event4 shows the switch events firing (kernel fine,
+         mt63xx-accdet input device registered with a Switch mapper) while
+         dumpsys audio never lists any wired device. -->
+    <bool name="config_useDevInputEventForAudioJack">true</bool>
+</resources>

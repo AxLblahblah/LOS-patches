@@ -1,0 +1,11 @@
+# file_contexts additions for the snow fingerprint stack. The stock vendor
+# file_contexts (verified in the stock dump) already covers the 2.1-service
+# binary; the ROM build lost the fpexts label, which is why init refused to
+# start it (vendor_file context) and why the fixpack module relabels it in
+# post-fs-data. Merge these lines into the device tree's
+# vendor_file_contexts (or the vendor tree file the build consumes).
+
+/(vendor|system/vendor)/bin/hw/vendor\.silead\.hardware\.fingerprintext@1\.0-service  u:object_r:hal_fingerprint_default_exec:s0
+/data/(vendor|system)/silead(/.*)?                                                   u:object_r:silead_fpd_data_file:s0
+/dev/spidev.*                                                                        u:object_r:silead_fpd_device:s0
+/dev/silead_s.*                                                                      u:object_r:silead_fpd_device:s0

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.xiaomi.snow.fingerprint.frameworkres"
+    android:versionCode="1"
+    android:versionName="1.0">
+    <!-- static like the vendor auto-RROs: force-enabled at PM scan, before
+         system_server reads framework resources. Priority must be 0-9999
+         (ParsingPackageUtils.parseOverlay); 100 clears the ROM's own static
+         framework overlays (priority 0/1), which do not map this resource. -->
+    <overlay android:targetPackage="android" android:isStatic="true" android:priority="100" />
+    <application android:hasCode="false" />
+</manifest>

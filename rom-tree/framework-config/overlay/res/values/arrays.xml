@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fingerprint sensor config: sensorId:modality:strength = 0:2:15
+         (ID 0, Fingerprint, STRONG). This is the stock Xiaomi value for the
+         silead GSL6135 sensor (OTP VID:HNLENS), byte-verified against the
+         stock auto-RRO mechanism used by MIUI/GSIs. The LOS framework
+         declares this array EMPTY by default (core/res config.xml), which is
+         why FingerprintService's registry stayed empty on the ROM. -->
+    <string-array name="config_biometric_sensors" translatable="false">
+        <item>0:2:15</item>
+    </string-array>
+</resources>
