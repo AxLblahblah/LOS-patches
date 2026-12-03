@@ -1,9 +1,61 @@
 #!/system/bin/sh
-# ice Fixpack v1.9 - post-fs-data: fix selinux labels of module-shipped
+# ice Fixpack v3.11 - post-fs-data: (a) fix selinux labels of module-shipped
 # binaries/libs before init starts the services (magic mount labels new
-# /vendor files as system_file, which breaks the HAL domain transition)
+# /vendor files as system_file, which breaks the HAL domain transition),
+# (b) materialize the fp overlay APK - mutable by default (the v3.10 static
+# overlay bootlooped); a static attempt is opt-in via
+# /data/local/tmp/.ice_fp_static_test and is protected by a boot guard:
+# if the previous boot never reached boot_completed, post-fs-data captures
+# last-boot evidence (logcat -L + pstore) and reverts to the mutable overlay
+# so the phone boots. post-fs-data always runs (before zygote/PM scan), so no
+# system_server crash can bypass this guard - service.sh clears the pending
+# marker only after a completed boot.
 LOG=/data/local/tmp/ice_fixpack.log
+PENDING=/data/local/tmp/.ice_fp_boot_pending
+STATT=/data/local/tmp/.ice_fp_static_test
+MUTONLY=/data/local/tmp/.ice_fp_mut_only
+FIRST=/data/local/tmp/.ice_fp_v311_first
+OVLDST=$MODDIR/system/vendor/overlay/fp_overlay.apk
 echo "$(date) fixpack post-fs-data start" >> $LOG
+
+if [ ! -f $FIRST ]; then
+  touch $FIRST
+  echo "$(date) fp overlay: first v3.11 boot - last-boot (v3.10 bootloop) evidence from logd persistence:" >> $LOG
+  logcat -L -b all 2>/dev/null | grep -aiE 'FATAL|AndroidRuntime|fingerprint|biometric|overlay|idmap|FingerprintService|AuthService|SIGSEGV|SIGABRT' | tail -100 >> $LOG 2>&1
+  echo "$(date) fp overlay: pstore inventory (kernel log of the crashed boot):" >> $LOG
+  ls -la /sys/fs/pstore 2>/dev/null >> $LOG 2>&1
+  for F in /sys/fs/pstore/console-ramoops*; do
+    [ -f "$F" ] && { echo "--- $F (tail) ---" >> $LOG; tail -100 "$F" >> $LOG 2>&1; }
+  done
+fi
+
+SELECT=static
+if [ -f $MUTONLY ]; then
+  SELECT=mut
+  echo "$(date) fp overlay: .ice_fp_mut_only marker set - mutable forced" >> $LOG
+elif [ -f $PENDING ]; then
+  SELECT=mut
+  echo "$(date) fp overlay: PREVIOUS BOOT FAILED (static attempt) - reverting to mutable; last-boot evidence:" >> $LOG
+  logcat -L -b all 2>/dev/null | grep -aiE 'FATAL|AndroidRuntime|fingerprint|biometric|overlay|idmap|FingerprintService|AuthService|SIGSEGV|SIGABRT' | tail -100 >> $LOG 2>&1
+  echo "$(date) fp overlay: pstore inventory (kernel log of the crashed boot):" >> $LOG
+  ls -la /sys/fs/pstore 2>/dev/null >> $LOG 2>&1
+  for F in /sys/fs/pstore/console-ramoops*; do
+    [ -f "$F" ] && { echo "--- $F (tail) ---" >> $LOG; tail -100 "$F" >> $LOG 2>&1; }
+  done
+  rm -f $PENDING $STATT
+  echo "$(date) fp overlay: static-test marker cleared - re-touch $STATT to retry static" >> $LOG
+elif [ ! -f $STATT ]; then
+  SELECT=mut
+  echo "$(date) fp overlay: mutable default (touch $STATT to opt in to a static attempt, auto-revert armed)" >> $LOG
+fi
+touch $PENDING
+if [ -f "$OVLDST" ] && [ -f "$MODDIR/fp_overlay_$SELECT.apk" ]; then
+  cat "$MODDIR/fp_overlay_$SELECT.apk" > "$OVLDST"
+  SZ=$(stat -c %s "$OVLDST" 2>/dev/null)
+  echo "$(date) fp overlay: materialized variant=$SELECT size=$SZ" >> $LOG
+else
+  echo "$(date) fp overlay: WARNING - materialization skipped (dst=$OVLDST src=$MODDIR/fp_overlay_$SELECT.apk)" >> $LOG
+fi
 
 FP=/vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service
 if [ -f "$FP" ]; then

@@ -7,6 +7,30 @@ LOG=/data/local/tmp/ice_fixpack.log
 [ -f $LOG ] && mv -f $LOG $LOG.prev 2>/dev/null
 echo "$(date) fixpack service.sh start" > $LOG
 
+# 0) boot guard bookkeeping + crash-buffer streamer. post-fs-data writes
+#    .ice_fp_boot_pending before zygote; clear it only after a COMPLETED boot
+#    so a failed boot (e.g. a static-overlay crash during PM scan) is detected
+#    on the next boot and auto-reverts the overlay to the mutable build.
+#    The crash streamer persists every AndroidRuntime/FATAL stack to disk even
+#    if the system_server that crashed is gone by the time we read logcat.
+(
+  i=0
+  while [ $i -lt 150 ]; do
+    [ "$(getprop sys.boot_completed)" = "1" ] && break
+    sleep 2; i=$((i+1))
+  done
+  if [ "$(getprop sys.boot_completed)" = "1" ]; then
+    rm -f /data/local/tmp/.ice_fp_boot_pending
+    echo "$(date) boot guard: boot_completed reached - pending marker cleared" >> $LOG
+  else
+    echo "$(date) boot guard: no boot_completed within 300s - leaving pending marker for post-fs-data revert" >> $LOG
+  fi
+) &
+(
+  nohup logcat -b crash -f /data/local/tmp/ice_crash.log -r 512 -n 2 >/dev/null 2>&1 &
+  echo "$(date) crash streamer: logcat -b crash -> /data/local/tmp/ice_crash.log" >> $LOG
+) &
+
 # 1) mtkpower quarantine: renice 19 + pin to cpu3 (mask 0x8)
 (
   PID=""
@@ -65,25 +89,26 @@ echo "$(date) fixpack service.sh start" > $LOG
 ) &
 
 # 6) fingerprint: config_biometric_sensors RRO, shipped as a PREINSTALLED
-#    STATIC overlay magic-mounted at /vendor/overlay/fp_overlay.apk (v3.2 log:
-#    a /system/overlay copy was never registered by PM - path=none after the
+#    overlay magic-mounted at /vendor/overlay/fp_overlay.apk (v3.2 log: a
+#    /system/overlay copy was never registered by PM - path=none after the
 #    data-leftover revert - so the apk moved to the standard OEM RRO dir
 #    /vendor/overlay). idmap2 refuses to let DATA-installed, self-signed
 #    overlays touch config_biometric_sensors (v3.1 log: 'must be preinstalled,
 #    signed with the same signature as the target, or ...'), but a preinstalled
 #    copy satisfies the 'preinstalled' policy, so no signature tricks are
 #    needed. v3.9 log proved a MUTABLE overlay never delivers its value to
-#    system_server on this ROM: FingerprintService's registration at 13:39:14
-#    saw an empty HIDL config (addHidlSensors never ran) and dead-ended on the
-#    framework's auto-appended 'virtual' instance, even though the overlay was
-#    STATE_ENABLED with a valid idmap - the mutable enable state is only
-#    enacted after system_server already read the resource. v3.10 flips
-#    isStatic=true (priority 10, parser range 0-9999): like the ROM's own
-#    working static framework overlays (com.xiaomi.ice.frameworkresoverlay,
-#    priority 0/1) a static overlay is force-enabled at PM scan time, BEFORE
-#    system_server loads framework resources. The v2.0 bootloop was a
-#    broken overlay, not staticness itself. 'cmd overlay enable' below is
-#    now a harmless no-op kept for safety.
+#    system_server on this ROM (registration saw an empty HIDL config and
+#    dead-ended on the framework's auto-appended 'virtual' instance), so
+#    v3.10 tried isStatic=true like the ROM's own working framework overlays -
+#    and BOOTLOOPED: something in the force-enable-at-scan path of our
+#    self-signed APK crashes the system (the ROM's static overlays boot fine,
+#    and per LOS source the HIDL-config registration path itself is
+#    crash-safe). v3.11 ships BOTH variants and post-fs-data materializes the
+#    chosen one in-place: fp_overlay_mut.apk is the default, a static attempt
+#    is armed with touch /data/local/tmp/.ice_fp_static_test and protected by
+#    the boot guard - if it bootloops, the next post-fs-data captures
+#    last-boot evidence (logcat -L + pstore) and auto-reverts to mutable.
+#    'cmd overlay enable' below only matters for the mutable variant.
 (
   i=0
   while [ $i -lt 90 ]; do
@@ -364,6 +389,10 @@ echo "$(date) fixpack service.sh start" > $LOG
   grep -ac '0:2:15' /vendor/overlay/fp_overlay.apk >> $LOG 2>&1
   echo "idmap2 dump of our idmap:" >> $LOG
   idmap2 dump --idmap-path /data/resource-cache/vendor@overlay@fp_overlay.apk@idmap 2>&1 | head -20 >> $LOG 2>&1
+  echo "--- crash buffer snapshot (AndroidRuntime/FATAL, this boot) ---" >> $LOG
+  logcat -d -b crash 2>/dev/null | tail -40 >> $LOG 2>&1
+  echo "--- shipped overlay variant (size: mut=3312 static=3326) ---" >> $LOG
+  stat -c '%s %n' /vendor/overlay/fp_overlay.apk >> $LOG 2>&1
   for OVL in com.ice.fixpack.fingerprint com.xiaomi.ice.frameworkresoverlay com.xiaomi.ice.frameworkresoverlayext; do
     echo "== cmd overlay dump $OVL" >> $LOG
     cmd overlay dump $OVL 2>&1 | head -20 >> $LOG 2>&1
