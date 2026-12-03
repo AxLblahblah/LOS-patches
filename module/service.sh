@@ -320,6 +320,58 @@ echo "$(date) fixpack service.sh start" > $LOG
   logcat -d 2>/dev/null | grep -E 'Registered android.hardware.biometrics.fingerprint|must be in VINTF|No valid device|openHal HAL module ok' | tail -5 >> $LOG 2>&1
 ) &
 
+# 8a2) framework registration capture: the sensor registry is populated by
+# AuthService.onStart -> registerFingerprintSensors (config_biometric_sensors HIDL
+# entries + FingerprintService.getDeclaredInstances AIDL instances, with 'virtual'
+# unconditionally appended) -> FingerprintService.registerAuthenticators. The v3.8
+# device state is: registry empty, BiometricServiceRegistry 'No sensors found',
+# only ~16 IVirtualHal waits, and the system buffer rotates within a minute - so
+# the registration-time lines must be grabbed the moment they appear. Everything
+# is captured UNFILTERED (earlier versions grepped out 'virtual' and erased the
+# decisive evidence). What each line discriminates:
+#   'Before/After:getDeclaredInstances: a.length=N' - AIDL list actually seen
+#   'No fingerprint sensors.' (AuthService)      - BOTH hidl and aidl empty
+#   'HIDL sensor configuration format is incorrect.' - config present but parse threw (wrong format/value)
+#   'getIFingerprint fqName is mapped'           - framework fell into the virtual dead-end (config resolved empty)
+#   FingerprintProvider construction lines       - HIDL path taken (config worked)
+(
+  I=0
+  while [ $I -lt 50 ]; do
+    I=$((I+1))
+    if logcat -d -b system 2>/dev/null | grep -aq 'getDeclaredInstances'; then
+      break
+    fi
+    sleep 2
+  done
+  echo "$(date) fp reg capture: waited $((I*2))s for the getDeclaredInstances marker" >> $LOG
+  echo "--- framework fingerprint registration (main+system, UNFILTERED) ---" >> $LOG
+  logcat -d -b main -b system 2>/dev/null | grep -aE 'AuthService|FingerprintService|FingerprintSensorConfig|HidlFingerprintSensorConfig|FingerprintProvider|BiometricServiceRegistry|HIDL sensor configuration|No fingerprint sensors|getDeclaredInstances|fqName is mapped|IVirtualHal' | head -120 >> $LOG 2>&1
+  echo "--- trigger getSingleProvider ('No sensors found' = empty registry proof) ---" >> $LOG
+  dumpsys fingerprint >/dev/null 2>&1
+  sleep 1
+  logcat -d -b system 2>/dev/null | grep -a 'No sensors found' | tail -5 >> $LOG 2>&1
+  echo "--- overlay forensics (value actually shipped + ROM overlay priority war) ---" >> $LOG
+  echo -n 'grep 0:2:15 in /vendor/overlay/fp_overlay.apk: ' >> $LOG
+  grep -ac '0:2:15' /vendor/overlay/fp_overlay.apk >> $LOG 2>&1
+  echo "idmap2 dump of our idmap:" >> $LOG
+  idmap2 dump --idmap /data/resource-cache/vendor@overlay@fp_overlay.apk@idmap 2>&1 | head -20 >> $LOG 2>&1
+  for OVL in com.ice.fixpack.fingerprint com.xiaomi.ice.frameworkresoverlay com.xiaomi.ice.frameworkresoverlayext; do
+    echo "== cmd overlay dump $OVL" >> $LOG
+    cmd overlay dump $OVL 2>&1 | head -20 >> $LOG 2>&1
+  done
+  echo "--- services framework string markers (detect jag-tree framework patches) ---" >> $LOG
+  for ODEX in /system/framework/oat/arm64/services.odex /system/framework/services.jar; do
+    if [ -f $ODEX ]; then
+      echo "== $ODEX" >> $LOG
+      for MARK in getDeclaredInstances 'HIDL sensor configuration' 'No fingerprint sensors' config_biometric_sensors; do
+        echo -n "  marker '$MARK': " >> $LOG
+        grep -ac "$MARK" $ODEX >> $LOG 2>&1
+      done
+    fi
+  done
+  echo "$(date) fp reg capture done" >> $LOG
+) &
+
 # 8b) fingerprint TEE live capture: restart the HAL with clean log buffers so the
 # teei_daemon-side evidence for the beancpod -19 lands in one window. libteei_daemon_vfs
 # logs every TEE file request ('TZ_VFS_OPEN pathname=...') under the [mTEE] tag; the
@@ -327,7 +379,7 @@ echo "$(date) fixpack service.sh start" > $LOG
 # /vendor/thh/ta (stock-identical) and daemon UUID args are stock-identical, so this
 # shows exactly which file/step fails when the fp TA is loaded on demand.
 (
-  sleep 120
+  sleep 130
   HAL=android.hardware.biometrics.fingerprint@2.1-service
   echo "$(date) fp tee capture: clearing logcat and restarting $HAL" >> $LOG
   logcat -c 2>/dev/null
