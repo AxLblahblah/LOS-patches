@@ -1,6 +1,6 @@
 SKIPUNZIP=0
-ui_print "- ice Fixpack v3.14"
-ui_print "- mtkpower neutralize (opt-in) + vtservice stop + DRM restore + zram rescue + fingerprint HAL"
+ui_print "- ice Fixpack v3.15"
+ui_print "- mtkpower frozen-after-boot + vtservice stop + DRM restore + zram rescue + fingerprint HAL"
 set_perm_recursive "$MODPATH" root root 0755 0644
 set_perm "$MODPATH/service.sh" root root 0755
 N=0

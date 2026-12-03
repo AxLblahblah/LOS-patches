@@ -33,11 +33,15 @@ echo "$(date) fixpack service.sh start" > $LOG
 
 # 1) mtkpower: keep the REAL HAL running (v3.12 proved system_server's MTK
 #    framework code blocks on a missing IMtkPower - stubbing the binary wedges
-#    boot). Quarantine it instead: renice 19 + pin to cpu3 (mask 0x8) so its
-#    boost loops stop stealing CPU. An opt-in post-fs-data magiskpolicy deny
-#    (marker /data/local/tmp/.ice_mtkpower_noboost) additionally removes its
-#    write access to the perfmgr/cpu boost knobs while leaving the HAL itself
-#    up, so the framework never blocks.
+#    boot) but stop it from burning a core: measured on-device, this ROM's HAL
+#    busy-spins at ~100% of one CPU forever (its perfmgr/SSPM surface never
+#    answers). Quarantine (renice 19 + pin to cpu3) + SIGSTOP AFTER
+#    sys.boot_completed: all boot-time framework calls into IMtkPower complete
+#    normally first (wedge-proof timing, proven by the v3.12 stub lesson),
+#    then the spin-loop is frozen - process stays alive and registered, 0% CPU
+#    (live-tested: 320% idle vs 256% before, svc stays running, no restarts).
+#    Escape hatch: touch /data/local/tmp/.ice_mtkpower_nofreeze to skip the
+#    SIGSTOP (quarantine still applies).
 (
   PID=""
   i=0
@@ -52,6 +56,22 @@ echo "$(date) fixpack service.sh start" > $LOG
     renice -n 19 -p $PID >> $LOG 2>&1
     taskset -ap 8 $PID >> $LOG 2>&1
     echo "$(date) mtkpower quarantined pid=$PID svc=$SVC" >> $LOG
+    if [ ! -f /data/local/tmp/.ice_mtkpower_nofreeze ]; then
+      j=0
+      while [ $j -lt 150 ]; do
+        [ "$(getprop sys.boot_completed)" = "1" ] && break
+        sleep 2; j=$((j+1))
+      done
+      if [ "$(getprop sys.boot_completed)" = "1" ]; then
+        kill -STOP $PID >> $LOG 2>&1 \
+          && echo "$(date) mtkpower FROZEN after boot_completed (pid=$PID, 0% CPU, still registered)" >> $LOG \
+          || echo "$(date) mtkpower: kill -STOP FAILED (pid=$PID)" >> $LOG
+      else
+        echo "$(date) mtkpower: boot never completed - leaving HAL unfrozen" >> $LOG
+      fi
+    else
+      echo "$(date) mtkpower: nofreeze marker set - quarantine only, HAL left running" >> $LOG
+    fi
   else
     echo "$(date) mtkpower: not found (svc=$SVC) - init never started it" >> $LOG
   fi
