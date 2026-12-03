@@ -76,3 +76,14 @@ else
 fi
 ls -laZ /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service \
   /vendor/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service >> $LOG 2>&1
+
+MP=/vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service
+if [ -f "$MP" ]; then
+  chmod 0755 "$MP" 2>> $LOG
+  chcon u:object_r:mtk_hal_power_exec:s0 "$MP" 2>> $LOG \
+    && echo "$(date) mtkpower: stub relabeled mtk_hal_power_exec" >> $LOG \
+    || echo "$(date) mtkpower: stub relabel FAILED" >> $LOG
+  ls -laZ "$MP" >> $LOG 2>&1
+else
+  echo "$(date) mtkpower: stub binary missing" >> $LOG
+fi

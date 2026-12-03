@@ -1,6 +1,6 @@
 id=ice_fixpack
 name=ice Fixpack
-version=v3.11
-versionCode=32
+version=v3.12
+versionCode=33
 author=axl
 description=ice (Redmi A1+) LOS 22.2 fixes: mtkpower quarantine, vtservice stop, Widevine DRM restore, zram/swap rescue, com.android.phone sepolicy fix, fingerprint restore (biometrics@2.1-service via runcon; silead hw module shipped as fingerprint.goodix.default.so because the HAL hardcodes goodix-first variant order; VINTF manifest fragment ice_fingerprint.xml; silead driver chain libsl_fp_impl.so; config_biometric_sensors RRO shipped as a PREINSTALLED non-static overlay at /vendor/overlay - idmap2 rejects data-installed self-signed overlays for that resource; fpexts_hal shipped + relabeled hal_fingerprint_default_exec per stock vendor_file_contexts - it is the com_silead_fpext socket ext layer silfp_cmd_init needs; teei_daemon TEE start attempt if missing)

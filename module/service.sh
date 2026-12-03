@@ -31,7 +31,12 @@ echo "$(date) fixpack service.sh start" > $LOG
   echo "$(date) crash streamer: logcat -b crash -> /data/local/tmp/ice_crash.log" >> $LOG
 ) &
 
-# 1) mtkpower quarantine: renice 19 + pin to cpu3 (mask 0x8)
+# 1) mtkpower: v3.12 replaces the real HAL binary with an inert stub (see
+#    system/vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service +
+#    sepolicy.rule): no IMtkPower/IMtkPerf hwservice, no perfmgr/PPM boosts,
+#    no CPU burn. Here we verify the stub is what init actually started; if
+#    the REAL binary somehow runs (stub deleted or denied), fall back to the
+#    v1.x quarantine (renice 19 + pin to cpu3, mask 0x8).
 (
   PID=""
   i=0
@@ -40,13 +45,21 @@ echo "$(date) fixpack service.sh start" > $LOG
     [ -n "$PID" ] && break
     sleep 2; i=$((i+1))
   done
+  SVC=$(getprop init.svc.power-hal-1-0)
   if [ -n "$PID" ]; then
-    magiskpolicy --live "allow su * process setsched" "allow magisk * process setsched" >> $LOG 2>&1
-    renice -n 19 -p $PID >> $LOG 2>&1
-    taskset -ap 8 $PID >> $LOG 2>&1
-    echo "$(date) mtkpower quarantined pid=$PID" >> $LOG
+    CMD=$(tr -d '\0' < /proc/$PID/cmdline 2>/dev/null)
+    case "$CMD" in
+      /system/bin/sh*)
+        echo "$(date) mtkpower: inert stub active pid=$PID svc=$SVC (no boosts, no CPU)" >> $LOG ;;
+      *)
+        echo "$(date) mtkpower: REAL binary running pid=$PID svc=$SVC (stub not in effect) - quarantine fallback" >> $LOG
+        magiskpolicy --live "allow su * process setsched" "allow magisk * process setsched" >> $LOG 2>&1
+        renice -n 19 -p $PID >> $LOG 2>&1
+        taskset -ap 8 $PID >> $LOG 2>&1
+        echo "$(date) mtkpower quarantined pid=$PID" >> $LOG ;;
+    esac
   else
-    echo "$(date) mtkpower not found" >> $LOG
+    echo "$(date) mtkpower: not found (svc=$SVC) - init never started it, stub check in next boot" >> $LOG
   fi
 ) &
 
