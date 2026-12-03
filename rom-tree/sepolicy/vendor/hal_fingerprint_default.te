@@ -1,0 +1,15 @@
+# Optional sepolicy additions for the snow fingerprint stack. The stock vendor
+# sepolicy (precompiled_sepolicy.cil in the stock dump) already allows the HAL
+# to set its persist.vendor.sys.fp.* properties and touch the silead/teei
+# nodes - try a build WITHOUT this file first and check `dmesg | grep avc` /
+# `logcat -b events` for hal_fingerprint denials; add these only if denials
+# appear (they were required on the ROM only because the fixpack launched the
+# HAL through a magic-mount context, which a clean build will not do).
+#
+# Place in the device tree's sepolicy/vendor/ dir
+# (BoardConfig: BOARD_VENDOR_SEPOLICY_DIRS += device/.../sepolicy/vendor).
+
+# v3.8 fix, kept as belt-and-braces: HAL enabling the fpexts extension prop
+allow hal_fingerprint_default vendor_default_prop property_service set
+# v3.7 belt-and-braces for device node access
+allow hal_fingerprint_default self:capability dac_override

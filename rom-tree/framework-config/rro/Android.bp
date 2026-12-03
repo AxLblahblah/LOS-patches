@@ -1,0 +1,16 @@
+// Fallback integration: build-time static RRO instead of DEVICE_PACKAGE_OVERLAYS.
+// Built in-tree and platform-signed, exactly like the vendor auto-RROs
+// (framework-res__auto_generated_rro_*.apk) that MIUI uses to carry device
+// configs into any system - this is the mechanism the ROM is missing.
+// Install by adding the module name to PRODUCT_PACKAGES in the device tree.
+//
+//   PRODUCT_PACKAGES += SnowFingerprintFrameworkResOverlay
+
+runtime_resource_overlay {
+    name: "SnowFingerprintFrameworkResOverlay",
+    sdk_version: "current",
+    vendor: true,
+    certificate: "platform",
+    resource_dirs: ["res"],
+    static: true,
+}

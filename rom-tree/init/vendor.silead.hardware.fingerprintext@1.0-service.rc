@@ -1,0 +1,13 @@
+# Stock Xiaomi snow silead fingerprintext service, verbatim from the stock
+# vendor dump (vendor/etc/init/vendor.silead.hardware.fingerprintext@1.0-service.rc).
+# The ROM build lost this file too; the fixpack module has been starting
+# fpexts manually. Communicates with the HAL over the @com_silead_fpext socket.
+
+service fpexts_hal /vendor/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service
+    class late_start
+    user system
+    group system input
+    disabled
+
+on boot && property:ro.boot.hwname=snow
+    start fpexts_hal
