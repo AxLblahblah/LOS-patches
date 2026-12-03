@@ -63,6 +63,10 @@ allow hal_fingerprint_default system_data_file file { create open read write get
 allow hal_fingerprint_default unlabeled dir { search write add_name create setattr }
 allow hal_fingerprint_default unlabeled file { create open read write getattr setattr unlink }
 allow hal_fingerprint_default system_file file { read open getattr map execute }
+# v3.6 log: any uid-0 context in this domain (e.g. a stray direct launch) hits
+# avc denied { dac_override } on the 0660 system:system /dev/silead_fp node;
+# belt-and-braces so the domain can also run as root if ever needed
+allow hal_fingerprint_default self:capability dac_override
 # fpexts_hal (vendor.silead.hardware.fingerprintext@1.0-service): stock labels
 # the binary hal_fingerprint_default_exec and the hwservice hal_fingerprint_hwservice
 # (stock vendor_file_contexts / vendor_hwservice_contexts); the ROM build lost

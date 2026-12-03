@@ -242,23 +242,26 @@ echo "$(date) fixpack service.sh start" > $LOG
   RUNCON=runcon
   command -v runcon >/dev/null 2>&1 || RUNCON="/data/adb/magisk/busybox runcon"
   ls -Z /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service >> $LOG 2>&1
+  # v3.6 log: launching as uid 0 fails - /dev/silead_fp is 0660 system:system and
+  # hal_fingerprint_default lacks dac_override (avc denied { dac_override }
+  # tclass=capability -> EACCES -> -1008 loop). Stock .rc runs the HAL as
+  # 'user system', so launch as uid system exactly like the working fpexts launch.
   TRY=0
   while [ $TRY -lt 3 ]; do
     TRY=$((TRY+1))
-    echo "$(date) fp HAL start attempt $TRY via $RUNCON (svc was empty, .rc never parsed)" >> $LOG
-    nohup $RUNCON u:r:hal_fingerprint_default:s0 /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service >> $LOG 2>&1 &
-    FPID=$!
+    echo "$(date) fp HAL start attempt $TRY via su 1000 + $RUNCON (uid system like stock .rc; svc was empty, .rc never parsed)" >> $LOG
+    su 1000 -c "nohup $RUNCON u:r:hal_fingerprint_default:s0 /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service >/dev/null 2>&1 &" >> $LOG 2>&1
     sleep 5
-    if kill -0 $FPID 2>/dev/null; then
-      echo "$(date) fp HAL alive pid=$FPID svc=$(getprop init.svc.vendor.fps_hal)" >> $LOG
+    FPID=$(pidof android.hardware.biometrics.fingerprint@2.1-service)
+    if [ -n "$FPID" ]; then
+      echo "$(date) fp HAL alive pid=$FPID uid=$(stat -c %u /proc/$FPID 2>/dev/null) svc=$(getprop init.svc.vendor.fps_hal)" >> $LOG
       sleep 2
       logcat -d 2>/dev/null | grep -E 'Registered android.hardware.biometrics.fingerprint|must be in VINTF|No valid device|openHal HAL module ok|Can.t open' | tail -10 >> $LOG 2>&1
       echo "$(date) silead unix sockets (impl<->fpexts com_silead_fpext):" >> $LOG
       grep -i silead /proc/net/unix >> $LOG 2>&1 || echo "none" >> $LOG
       break
     fi
-    wait $FPID 2>/dev/null
-    echo "$(date) fp HAL attempt $TRY DIED rc=$? - stderr above, logcat tail below" >> $LOG
+    echo "$(date) fp HAL attempt $TRY not running - logcat tail below" >> $LOG
     logcat -d 2>/dev/null | grep -viE 'virtual' | grep -iE 'silead|fps_hal|fingerprint|linker|biometricsfingerprint' | tail -25 >> $LOG 2>&1
     sleep 5
   done
@@ -331,7 +334,7 @@ echo "$(date) fixpack service.sh start" > $LOG
   kill $(pidof $HAL) 2>/dev/null
   RC=runcon
   command -v runcon >/dev/null 2>&1 || RC="/data/adb/magisk/busybox runcon"
-  nohup $RC u:r:hal_fingerprint_default:s0 /vendor/bin/hw/$HAL >> $LOG 2>&1 &
+  su 1000 -c "nohup $RC u:r:hal_fingerprint_default:s0 /vendor/bin/hw/$HAL >/dev/null 2>&1 &"
   sleep 10
   CPID=$(pidof $HAL)
   echo "$(date) fp tee capture: relaunched pid=$CPID uid=$(stat -c %u /proc/$CPID 2>/dev/null) scontext=$(cat /proc/$CPID/attr/current 2>/dev/null)" >> $LOG
