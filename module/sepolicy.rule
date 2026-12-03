@@ -67,6 +67,9 @@ allow hal_fingerprint_default system_file file { read open getattr map execute }
 # avc denied { dac_override } on the 0660 system:system /dev/silead_fp node;
 # belt-and-braces so the domain can also run as root if ever needed
 allow hal_fingerprint_default self:capability dac_override
+# v3.7 log: HAL now opens/registers (uid system fix worked) but init denies the
+# impl's set of vendor.silead.fp.ext.enable from hal_fingerprint_default
+allow hal_fingerprint_default vendor_default_prop property_service set
 # fpexts_hal (vendor.silead.hardware.fingerprintext@1.0-service): stock labels
 # the binary hal_fingerprint_default_exec and the hwservice hal_fingerprint_hwservice
 # (stock vendor_file_contexts / vendor_hwservice_contexts); the ROM build lost
