@@ -31,17 +31,20 @@ echo "$(date) fixpack service.sh start" > $LOG
   echo "$(date) crash streamer: logcat -b crash -> /data/local/tmp/ice_crash.log" >> $LOG
 ) &
 
-# 1) mtkpower: keep the REAL HAL running (v3.12 proved system_server's MTK
-#    framework code blocks on a missing IMtkPower - stubbing the binary wedges
-#    boot) but stop it from burning a core: measured on-device, this ROM's HAL
-#    busy-spins at ~100% of one CPU forever (its perfmgr/SSPM surface never
-#    answers). Quarantine (renice 19 + pin to cpu3) + SIGSTOP AFTER
-#    sys.boot_completed: all boot-time framework calls into IMtkPower complete
-#    normally first (wedge-proof timing, proven by the v3.12 stub lesson),
-#    then the spin-loop is frozen - process stays alive and registered, 0% CPU
-#    (live-tested: 320% idle vs 256% before, svc stays running, no restarts).
-#    Escape hatch: touch /data/local/tmp/.ice_mtkpower_nofreeze to skip the
-#    SIGSTOP (quarantine still applies).
+# 1) mtkpower: keep the REAL HAL registered (v3.12 proved system_server's MTK
+#    framework blocks on a missing IMtkPower at boot) but stop the ~100%-CPU
+#    spin. On-device measured: the FIRST instance of this ROM's HAL wedges on
+#    the not-yet-ready SSPM/perfmgr surface during boot and busy-spins a core
+#    forever; killing it lets init restart it, and the fresh instance attaches
+#    cleanly at 0% CPU (verified: kill -> new pid, svc=running, 350% idle of
+#    400, phone fully usable incl. lockscreen - no freeze, unlike SIGSTOP,
+#    which hangs sync binder callers: the PIN screen froze with a frozen HAL,
+#    while a dead one just returns DEAD_OBJECT to pending calls).
+#    Design: quarantine (renice 19 + cpu3 pin) immediately, then after
+#    sys.boot_completed a babysitter samples /proc/PID/stat utime+stime over
+#    30s windows; any instance burning >50% of a core gets kill -9'd (init
+#    restarts it), max 5 kills, until one comes up quiet. Escape hatch:
+#    touch /data/local/tmp/.ice_mtkpower_nofreeze for quarantine-only.
 (
   PID=""
   i=0
@@ -63,14 +66,36 @@ echo "$(date) fixpack service.sh start" > $LOG
         sleep 2; j=$((j+1))
       done
       if [ "$(getprop sys.boot_completed)" = "1" ]; then
-        kill -STOP $PID >> $LOG 2>&1 \
-          && echo "$(date) mtkpower FROZEN after boot_completed (pid=$PID, 0% CPU, still registered)" >> $LOG \
-          || echo "$(date) mtkpower: kill -STOP FAILED (pid=$PID)" >> $LOG
+        K=0
+        while [ $K -lt 5 ]; do
+          PID=$(pidof vendor.mediatek.hardware.mtkpower@1.0-service)
+          [ -z "$PID" ] && break
+          T1=$(awk '{print $14+$15}' /proc/$PID/stat 2>/dev/null)
+          sleep 30
+          PID=$(pidof vendor.mediatek.hardware.mtkpower@1.0-service)
+          [ -z "$PID" ] && break
+          T2=$(awk '{print $14+$15}' /proc/$PID/stat 2>/dev/null)
+          D=$(( ${T2:-0} - ${T1:-0} ))
+          if [ "$D" -gt 1500 ]; then
+            kill -9 $PID >> $LOG 2>&1
+            K=$((K+1))
+            echo "$(date) mtkpower spinning (${D} ticks/30s) - killed instance #$K, waiting for init restart" >> $LOG
+            sleep 10
+            PID=$(pidof vendor.mediatek.hardware.mtkpower@1.0-service)
+            if [ -n "$PID" ]; then
+              renice -n 19 -p $PID >> $LOG 2>&1
+              taskset -ap 8 $PID >> $LOG 2>&1
+            fi
+          else
+            echo "$(date) mtkpower quiet (pid=$PID, ${D} ticks/30s) - babysitter done after $K kills" >> $LOG
+            break
+          fi
+        done
       else
-        echo "$(date) mtkpower: boot never completed - leaving HAL unfrozen" >> $LOG
+        echo "$(date) mtkpower: boot never completed - leaving HAL alone" >> $LOG
       fi
     else
-      echo "$(date) mtkpower: nofreeze marker set - quarantine only, HAL left running" >> $LOG
+      echo "$(date) mtkpower: nofreeze marker set - quarantine only, HAL left alone" >> $LOG
     fi
   else
     echo "$(date) mtkpower: not found (svc=$SVC) - init never started it" >> $LOG
