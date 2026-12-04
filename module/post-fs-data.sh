@@ -15,6 +15,11 @@ PENDING=/data/local/tmp/.ice_fp_boot_pending
 STATT=/data/local/tmp/.ice_fp_static_test
 MUTONLY=/data/local/tmp/.ice_fp_mut_only
 FIRST=/data/local/tmp/.ice_fp_v311_first
+# snapshot BEFORE the fp section touches PENDING: marker still present at
+# post-fs-data time <=> the previous boot never reached boot_completed
+# (service.sh clears it only after a completed boot)
+LASTBOOT_OK=1
+[ -f $PENDING ] && LASTBOOT_OK=0
 OVLDST=$MODDIR/system/vendor/overlay/fp_overlay.apk
 echo "$(date) fixpack post-fs-data start" >> $LOG
 
@@ -98,4 +103,58 @@ if [ -f /data/local/tmp/.ice_mtkpower_noboost ]; then
                       "deny mtk_hal_power sysfs_devices_system_cpu file write" \
                       "deny mtk_hal_power sysfs_mtk_core_ctl file write" >> $LOG 2>&1
   echo "$(date) mtkpower: neutralized (HAL registered but cannot touch proc/sysfs)" >> $LOG
+fi
+
+
+# wired headset jack fix (v3.17): module/system/framework/framework-res.apk is
+# a byte-patched copy of THIS ROM's framework-res - resources.arsc was patched
+# at exactly 4 bytes (0x11d7f70..73): the compact bool entry
+# config_useDevInputEventForAudioJack (resource DEFAULT config, key 13650,
+# compact entry @0x11d7f6c, type 0x12 INT_BOOLEAN) flipped data 0x00000000
+# (false) -> 0xffffffff (aapt2's true). With the bool false (stock ROM/Jag tree
+# never sets it), InputManagerService.notifySwitch drops every SW_* jack event
+# from the mt63xx-accdet evdev device and WiredAccessoryManager's onSystemReady
+# never reads the switch, so AudioService never learns a headset is plugged in
+# (dumpsys audio: no wired device types at all; getevent shows the kernel
+# reporting SW_HEADPHONE_INSERT/SW_MICROPHONE_INSERT perfectly). With it true,
+# the existing kernel->evdev->notifySwitch->WiredAccessoryManager chain works
+# unmodified - no RRO, no idmap, the compiled arsc value is just correct now.
+#
+# SAFETY GUARD (this script runs before zygote loads framework-res, so an
+# unmount here restores the stock apk before anything reads it):
+#  - escape hatch: touch /data/local/tmp/.ice_nojackfix -> always unmount
+#  - fingerprint guard: the patched arsc was extracted from the ROM matching
+#    fingerprint Redmi/snow_global/snow:12/SP1A.210812.016/V13.0.17.0.SGMINXM
+#    (Jag's ROM reuses the stock MIUI fingerprint). On ANY other value (ROM
+#    update with different resource layout) the patch would silently disable
+#    the wrong offsets' meaning -> unmount instead.
+#  - if the previous boot never reached boot_completed, treat the patch as the
+#    prime suspect, unmount, and leave evidence (same philosophy as the fp
+#    overlay boot guard). Rescue on a hard bootloop: Magisk app -> Modules ->
+#    remove/disable ice Fixpack (no recovery/data access needed).
+EXPECT_FP='Redmi/snow_global/snow:12/SP1A.210812.016/V13.0.17.0.SGMINXM:user/release-keys'
+JACK_APK=/system/framework/framework-res.apk
+CUR_FP=$(getprop ro.build.fingerprint)
+JACK_OK=1
+JACK_WHY=''
+if [ -f /data/local/tmp/.ice_nojackfix ]; then
+  JACK_OK=0; JACK_WHY='escape marker .ice_nojackfix present'
+elif [ "$CUR_FP" != "$EXPECT_FP" ]; then
+  JACK_OK=0; JACK_WHY="fingerprint changed: '$CUR_FP'"
+elif [ "$LASTBOOT_OK" != "1" ]; then
+  JACK_OK=0; JACK_WHY='previous boot did not reach boot_completed (pending marker survived)'
+fi
+if [ "$JACK_OK" = "1" ]; then
+  echo "$(date) jackfix: guard PASS (fp match, no escape marker) - patched framework-res stays mounted" >> $LOG
+else
+  UM=0
+  for M in $(grep -w "$JACK_APK" /proc/mounts | awk '{print $2}'); do
+    umount "$M" 2>> $LOG && UM=$((UM+1))
+  done
+  echo "$(date) jackfix: guard FAIL ($JACK_WHY) - unmounted $UM framework-res layer(s), stock arsc restored" >> $LOG
+fi
+if [ -f "$MODDIR/system/framework/framework-res.apk" ]; then
+  echo "$(date) jackfix: module apk size=$(stat -c %s $MODDIR/system/framework/framework-res.apk)" >> $LOG
+else
+  echo "$(date) jackfix: WARNING - module framework-res.apk missing" >> $LOG
 fi

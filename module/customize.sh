@@ -30,3 +30,10 @@ if [ -f "$MODPATH/system/vendor/overlay/fp_overlay.apk" ]; then
 else
   ui_print "! WARNING: fp_overlay.apk missing - fingerprint needs manual setup"
 fi
+if [ -f "$MODPATH/system/framework/framework-res.apk" ]; then
+  set_perm "$MODPATH/system/framework/framework-res.apk" root root 0644
+  ui_print "- jack fix: patched framework-res.apk (config_useDevInputEventForAudioJack=true)"
+  ui_print "  guard: fingerprint + .ice_nojackfix escape marker"
+else
+  ui_print "! WARNING: patched framework-res.apk missing - no jack fix"
+fi
