@@ -1,20 +1,29 @@
-# ice mtkpulse - make `kill -STOP` on mtkpower safe
+# ice mtkpulse v1.1 - make `kill -STOP` on mtkpower safe
 
-SIGSTOP freezes the whole service (all threads incl. binder). Framework and
-camera clients that call IMtkPower then block until the process runs again -
-long enough block = watchdog soft reboot (the crash you saw).
+Watches for the service in state `T` (stopped) and pulses it: SIGCONT for
+ACTIVE_MS, SIGSTOP for the rest of CYCLE_MS. Queued binder calls complete
+within one cycle - no freeze, no screen-off hang, no watchdog reboot.
 
-This module watches for the service in state `T` (stopped) and pulses it:
-SIGCONT for ACTIVE_MS, SIGSTOP for the rest of CYCLE_MS. Queued binder calls
-complete within one cycle, so nothing hangs. The spinning thread only runs
-during the pulse window: ~96% -> ~10% of one core (ACTIVE_MS/CYCLE_MS duty).
+v1.1 additions:
+- Spin-thread taming: one-time per boot, renices the spinning thread to 19
+  and pins it to cpu3 (only that TID - binder threads stay normal priority),
+  so awake windows don't cause jank. Disable with TAME=0.
+- Hot-reload: /data/adb/ice_mtkpulse.conf is re-sourced every cycle.
+  Change values, save, applied within one cycle. No reboot.
 
-Tuning via /data/adb/ice_mtkpulse.conf:
-  ACTIVE_MS=100   # awake window per pulse
-  CYCLE_MS=1000   # full cycle length
+## Tuning ladder (burn = ACTIVE_MS/CYCLE_MS)
 
-Tradeoffs vs module_mtkpowerfix (libpowerhal sleep-poll patch):
-- pulse: ~10% core burn, up to CYCLE_MS latency on power hints (tiny jank)
-- patch: ~0% burn, no latency, no scripts needed
-The patch is the better permanent fix; this module exists for the manual
-kill -STOP workflow. Do NOT kill -9 the service - that always freezes.
+| ACTIVE_MS | CYCLE_MS | burn | worst power-hint wait |
+|-----------|----------|------|-----------------------|
+| 100 | 1000 | 10% | 1s   (v1.0 default) |
+| 50  | 1000 | 5%  | 1s   |
+| 40  | 1500 | 2.7%| 1.5s (recommended sweet spot) |
+| 30  | 2000 | 1.5%| 2s   (screen-off may feel slow) |
+
+Measure real burn:
+  P=$(pidof vendor.mediatek.hardware.mtkpower@1.0-service)
+  A=$(awk '{print $14+$15}' /proc/$P/stat); sleep 60
+  B=$(awk '{print $14+$15}' /proc/$P/stat); echo "duty: $(( (B-A) / 60 ))%"
+
+The better permanent fix remains module_mtkpowerfix (libpowerhal sleep-poll
+patch: ~0% burn, zero latency, no scripts). Do NOT kill -9 the service.
