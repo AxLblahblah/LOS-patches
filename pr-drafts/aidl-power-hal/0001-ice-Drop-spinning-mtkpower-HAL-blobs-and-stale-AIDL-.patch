@@ -1,0 +1,947 @@
+From 8df1afa25bcd3c8df56ea6b52957495d8c9c453a Mon Sep 17 00:00:00 2001
+From: axl <axl@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 09:57:16 +0000
+Subject: [PATCH] ice: Drop spinning mtkpower HAL blobs and stale AIDL v2 power
+ VINTF fragment
+
+Companion to the android_device_xiaomi_ice PR (vibe/aidl-power-hal-2e378a):
+- remove vendor.mediatek.hardware.mtkpower@1.0-service + init rcs
+  (libpowerhal waitRsploop busy-spin, orphaned MIUI powerd IPC server)
+- remove stale vendor/etc/vintf/manifest/power-default.xml (AIDL v2);
+  android.hardware.power-service.example ships its own v5 fragment
+---
+ ice-vendor.mk                                 |   4 -
+ ...dor.mediatek.hardware.mtkpower@1.0-service | Bin 12664 -> 0 bytes
+ ...dor.mediatek.hardware.mtkpower@1.0-init.rc | 729 ------------------
+ ....mediatek.hardware.mtkpower@1.0-service.rc |   5 -
+ .../etc/vintf/manifest/power-default.xml      |   7 -
+ 5 files changed, 745 deletions(-)
+ delete mode 100755 proprietary/vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service
+ delete mode 100644 proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc
+ delete mode 100644 proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc
+ delete mode 100644 proprietary/vendor/etc/vintf/manifest/power-default.xml
+
+diff --git a/ice-vendor.mk b/ice-vendor.mk
+index f687dab..e77d06f 100644
+--- a/ice-vendor.mk
++++ b/ice-vendor.mk
+@@ -161,7 +161,6 @@ PRODUCT_COPY_FILES += \
+     vendor/xiaomi/ice/proprietary/vendor/bin/hw/vendor.mediatek.hardware.keymaster_attestation@1.1-service:$(TARGET_COPY_OUT_VENDOR)/bin/hw/vendor.mediatek.hardware.keymaster_attestation@1.1-service \
+     vendor/xiaomi/ice/proprietary/vendor/bin/hw/vendor.mediatek.hardware.mmagent@1.1-service:$(TARGET_COPY_OUT_VENDOR)/bin/hw/vendor.mediatek.hardware.mmagent@1.1-service \
+     vendor/xiaomi/ice/proprietary/vendor/bin/hw/vendor.mediatek.hardware.mms@1.6-service:$(TARGET_COPY_OUT_VENDOR)/bin/hw/vendor.mediatek.hardware.mms@1.6-service \
+-    vendor/xiaomi/ice/proprietary/vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service:$(TARGET_COPY_OUT_VENDOR)/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service \
+     vendor/xiaomi/ice/proprietary/vendor/bin/hw/vendor.mediatek.hardware.nvram@1.1-service-lazy:$(TARGET_COPY_OUT_VENDOR)/bin/hw/vendor.mediatek.hardware.nvram@1.1-service-lazy \
+     vendor/xiaomi/ice/proprietary/vendor/bin/hw/vendor.mediatek.hardware.pq@2.2-service:$(TARGET_COPY_OUT_VENDOR)/bin/hw/vendor.mediatek.hardware.pq@2.2-service \
+     vendor/xiaomi/ice/proprietary/vendor/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service:$(TARGET_COPY_OUT_VENDOR)/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service \
+@@ -427,8 +426,6 @@ PRODUCT_COPY_FILES += \
+     vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.keymaster_attestation@1.1-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.keymaster_attestation@1.1-service.rc \
+     vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.mmagent@1.1-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.mmagent@1.1-service.rc \
+     vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.mms@1.6-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.mms@1.6-service.rc \
+-    vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc \
+-    vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc \
+     vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.nvram@1.1-sevice-lazy.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.nvram@1.1-sevice-lazy.rc \
+     vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.pq@2.2-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.pq@2.2-service.rc \
+     vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.silead.hardware.fingerprintext@1.0-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.silead.hardware.fingerprintext@1.0-service.rc \
+@@ -1030,7 +1027,6 @@ PRODUCT_PACKAGES += \
+     manifest_hwcomposer.xml \
+     manifest_media_c2_V1_1_default.xml \
+     manifest_vendor.xiaomi.hardware.mtdservice.xml \
+-    power-default.xml \
+     vendor.xiaomi.hardware.misys@1.0.xml \
+     vendor.xiaomi.hardware.misys@2.0.xml \
+     vendor.xiaomi.hardware.misys@3.0.xml \
+diff --git a/proprietary/vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service b/proprietary/vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service
+deleted file mode 100755
+index 2fe26be6ecd5641900bf233dc7fc4105c4e4f612..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 12664
+zcmd5@3wTpiw%+M8v;_+CD99t_Sze_tpjAW)Y1$O1m4XV0X_}n&gr-SIQraS7MN~!@
+zEs6soC|AX)fS4+H!D)wrsD%M6h)hM$iUNHh0SBnUko&Kbb4q%O;&<;i-*-=0S^Hmm
+z?X}l_?|shZ$&~3Dg+jrk$Dc(pLWiRmO91D`;Kz>zCNLEXMO<GN!Ga*7IEk{6fG7Ym
+zB7e{tV2SPmCZafq1p;e(4n;6VMDZ-#8!yP<!y!;WXD<c%#McgGtTx3<YCpz^$S)~<
+z52Wkyh?ht_10=;mm4yuhX}t6ZoFbxl@?qv#r%`S{Cd3;@{y&I#unv!4A5yYW4n>I)
+zfr&^?geY4>H^wBYfs9CsAL}S_IJttcIVQ_kv&oXr*%?#bO3RWhM!VHyWCKMRs!XW!
+z)Qs7z*Se<7lL`kf4SD9Si&u|Cmm{j(L;g!ocLcgf0Gx1N879A_hvE$q04Kaih7)`;
+zpm?(nMv>WJ8SX-jAwCqJ>4Pc#Vj12d!*SHv#E0~4GVGG!<1##uDqVaiy+MZ8$neK9
+zoFp|m(o*`#GOUr|xiV~!;UXDcDZ?9lFxA&~A58gI%kbwi{Iv`>$nX^zRtCeU_>lc$
+z)Dgvp@JSgyBg2g{d{KrE!A1hcDOGDE>&32vM*xS3_!tJg8{@p6fV;C0q)&>&xCZXd
+zI<q+789sP5<U@SyjfDSt#H&R89l-DU;O~J?`=p<Z{ML^3`ZEajGZ6oZPrMoUfDfLF
+z{4W9XqWw+i-%&pPpGLt}!XA}}>~%%@jldhwkIDZs;HP}-(PZm~(d_+GV6OQ6zW`{H
+z2Bq@;Qi%Qn#XoQS?^~fcNx`n7ER*3U%_oF|JGIBdWH?^LP-hbsc1F#iu#nMn-E4<7
+ze-<HP14YBD=yo`;4O9D%1R;?y2XzV#Vx=rI2o41(Nf_eShn1?BvKtFf^z!PW8d*GO
+z0*F0xSNb9MJ#Q&jABfs8d+p~JYI`nQvG+Mc;=@l4P$upTYb=i%neor(8bd}0X~tW&
+z9lf{l(X4$%=lKQKd%v)K=8jpf-CsAF>2!u-y-x4sicL-cvnj`*Gg%N$o?@~XIeVtv
+zYTz6W-2$u0GK;r!dSj;5YL>@3IOna%8Tw)`m})Jwz>wB!NoV8?Sx&pvlE;#>IQt@#
+zft#VX=<_(cPH!}d5~iD*`cOuK-efdS(0k|nL|$(<7U}KWIGeSIv&T-*W)e>`S)5t$
+z%w)AB@OlTIa_6Muy(!z&|JV8aZo&jpfz6y)z!^=b)%<aSvr}VJ7Qw&YO(%L68)M`g
+z2D{1TwA!gme<aPV5{+NPS&UYDTlQ_0mssG;7wRwJp;%p9qIQNeKa;cPcF64y8b}fh
+z2<;*Fw?n(dPN2>+(`NAY3LE;5w>COx#>E+|mRwU_p`B~5z95HcqJw@yjGfCfVdG%W
+z)H@tb-fk_-<Heq&MJsRxoW-ekqKl-=oR*R0jMwR6W8-r44wFIWaN13lJgp%kD;7cn
+zI+@OC*PEOUtsy0agh_g{*=o?E8Ay_nl9i;xKk{RmXemjjb08gO)D?01e4T;1do1$E
+z<DBU1W)6NK-z;a6v&6<>ROMQIQpd&WbiSS-c|n2IqMe=-o01Y2qtj7wigaeqlIP@g
+zoZXJ@AoL+Ib0jywL!H%P;8JEjRFJtSQ?n>5PABx4-zw_uN-8htc)iVrPLz^4%|Pz{
+zUredv+PQq&`byC0?5HcfgA;1;jtLUbDEW8PYM(Pzr`S?9r(I`5cSPH0Gc)2X#{Ag$
+zETIu+a=BCB1=?O0n_%Q}^@V1s8MRce6yeh+1W`)tcpX|mx0thA#T<NH`_JV|y{CP?
+zw`y<JLt>--=d!0xW;AC~f3y@Wz`7yM)jG2^PiMoxqO}A=lCx8QR+zj(%;Gw|VPT=k
+z&b5<?tq+;QsW)I4@%g%3y~*58AS7o7tUpd}mZ^ZVd*>2XAPiDw!(hSEgmnzfD=c4<
+z#G9l|fo7sMfK|()FW__*8^dgXk%r>L#bOB*CQ4p!))m?HHk}sBp^2grIz&xJUraVE
+z%rptlZ|ltD%z}jp9V}#V&a4uL7ITBiJK*9HJLpU;bWldL;vpa865r9u46D<WTas+E
+zWnseOU@9v{Cn|Szdo~&-m2*zj+w?gmv&mWFwR(HSEQ3XDa_Do+T(a3rEgt`ydNVl(
+zrpq?H+n3g0nQb$|$Ej$#95lEIQ?oR)$2n};j6b*pVIx3`7_C8)Da_K$Xf~Lw4h~$H
+zGr_Hx&cGZc1+0K8FxW~MY8V|g+F@nWwNs`)kV*oaJh9!;VL}k)Q?wcCl$p8=^)!k$
+zh|;M9jAlXz6go|2hZr{a0%^}8#_`zCV6x{3dRORZX@d~mrYfz_lVhV}{-|Q?A61Ma
+zMRAng%2Md)W6&FDH#VltC2!#*hkqm0LvdqJSvs3p@65H@3&=idM6jrH(hwCThEb!$
+zkf6iZDV%M3WBXb!@*5&&8n0X_a$~9&7lZf2e%MJIdubbSdN%<*KOE+H!rd8bg&n`1
+zIDZrF&)ARHGt<$#1zfq@zcd1wx?JU@Hj&o|d|Rn1g0WD<2lPSw)}Yek#J6-U4Zj;a
+zbb09z@X+O*O7|0XZ7FRLuz%@v9MD`_0!zz@Lp}s~x|GXHM-q3rN)w20QIyu;r3K*z
+zftQ!k!Hlp<;N_)>B7TH8^ml=i-#bLU0_Ew2v(qZ#cv(?K913fQ!<Ti$hv0lg9A(->
+zyengG6UQN}oH)w3jX3JUMLZPtiNp6@#PPnVk~j_})x>eo-cKB7;~L_4hj55EUTW16
+zM_G;&4`!^6ID9=tJQD3nd@$;t_yD}~AwCH0Ks*p<TjHqWe-X!_wv{*zU^j@P{a70K
+zaI`P+D6}2%VK`3`ABwXY@ez#88|s*^lDZtt)-<iPo2^vB6mXAfsDoi}2~$O~Rz3ap
+zDcenmw@I1h9VMy`n^`ti+%0spE3OYd)^hDwaf+<=e8*S|cBYFsyza_z(0eb;K4USU
+z#+ob!bD@#b8Em$(;?NVLb^1c5Rp*^%cyDG{!c-1}MMYadnoLz=R7R_XYa5AFEwp~M
+z6SQ9|e#4MzOsq<!8d}^gC6xzjSvy&W#iU&<t#1a4G(mT)A#%>AdOEbJ&)VmsmSVT7
+zh8k5xyvfX|q%#1v^QyKbp`8=LGVb-H{o2#kEyTtpEX-h&=@94j*1LfCWbWJLZY|#(
+zizZf<Ps$FZyOrEWi_1;O9mg5RC35je<CEfZ<Hi|ca}#rohFoq!PSUtU!}y%Un3x=c
+z-1)YO@TrBi@?cGo=J`9M!>O=iS=u+FkF(Oal17Kr7%J~syInJM7@tfUI5YJIPG!V_
+z$>8LS(adb6y`0U|(U10B_cnecW2KdR8Kc6B1(ib_x3s6cXQ=UZ9^Klv_{P$zb=wxZ
+z)t|kC?e}{l)u(Tl@#)d+<l<b>F-x)9ZaL{w><8Q|6x4;+Ft=jY@#CdCm%D<sC2IfG
+z^y{}e2)_#aDz=uWLwLMybZ1`h!@AUhdH-9`0?g0hJHyk8)wK;TcC8NXbF>S>%&obw
+zsUmE8XYCSoiCP8QGg?E_LenEP#p=asy!dlZy3h%FRSn^jnLDs5yef=dOo1Ar8M9pQ
+zc%oqU7{Ya++u83Wv)^B4zl)FkuPVc<Dq+V3S_kR^`!y(o9pM$AF^%qI>;+USH2WK|
+z`ekGP;J(=sekr_b|6@U#(5S#;Ha1)n+^PtDY<JiCpiALQ<?b371+B|1!5Y5b@`k-E
+zQIo8RgXHxVrrI@IrKxIgKSkwkYB_$~g*qLbrid(72l7$8f0;tX+~-<GXh)<6s7k0l
+zfQD;%O^MobZMTQH=eGuEHnw6N4fd<`TgTk>EfXtL+Q{@E)nMq5{*jge+JSAUYg+n?
+zsn;X5Q<l0Kse5UA`J{HW^w9QbOI_Z=+#j{TuUA)0@jJ>?0WMb+N!Xqk)X|0(kEaMU
+z7IkI@Pj2>j9s^$px&(>_twx**T;J&NxOYD13efaM+XnNAd{9|Wgo5~3-v7NQjptgr
+zCziKpVh~F4L}_9*gHS^&TH2SEZ`s%yCX_u8WzT7W6~Qx=CfMbMXMBqq{caNI_w(w}
+zmRHxdyk^SsiffnG=ni?swbWsMbOL1CS>{SjV?(GkF?`oDhBi!SIoueg4l8Hwms;_X
+zvaLoL<VtnOn!}Cw#J1)>8V|gJrx7-&rS<{~eTolSefUB^Xf@)OX9tvz!x&@k9%5Vw
+z;*?_C#@2A5CW25Cr<#5H#EIsxSC#xSJ^=MvmZ~h@*s2Ow#2g3?c~!Ybp$UNgznTLy
+z=%X01n_CAUhlGm$LLZ?1v%NW}{%-h7;qqqmKiF0YIfWo)d2{CtODa_TYa1>OOdn9)
+z@WWU(s`Y5>ZWaF&uhOhYrG9;)8MPqxm~fX3?XscSjCwlK<nfF_A5kNG{k+GM0DKp)
+z9%0wc08Iqyt-3i77WOx*G$X(*t*$B>BhR}Ar<pa?7c*Ip$U&GVXsmQXJx}>%Z-}z&
+zaAOb)&kiV~yj{(G)0O3s8h;J>?`l@A>n+sa4p?OFP0c;hgWF=?Yz|)6O^AKFIS4Ja
+z1=>_6+aV{ur5SY#{!TM;6U!4KjDUpZ0PL0Dy5aFS8$2HEO^@gPa~_XvXAmEz3Doqe
+zh(TU2A=R@}6h}vA+p7H2{L|-SjFV3<G|z|bLW~C*``+;&j(zwrqV;s6A{=u~cuhq>
+zOlAWcsED21fKMAETaWtPvF0O?CyiCbQSV5tZ%V*k*tYXoSD>b68otlM2kN7NWuG>(
+zZuNXj1#@RK^Vty<oA{_~R&UBa+^9&Q)_ouODr*(*2CNQv*MGJDyFuyX`((6ipkO~p
+zXjfNL4fg(MPUOM(06ttblxOZmP5shYWObuo&&6tG9C~tOF7M>WW!tiM+@a^}Y6`rh
+z^gGeWG9z{~RY*M{c1fvtuz}sLh)-@{<5_g;(FggS*_qjq6-vycw#m%>%WhlMw>W#0
+z?qu%PrmBWg$gb?J=EEx#yp~s{+ESVO!tUe8Z9A8tzMU9zieg6w8?jV9*<Dwvh*a48
+zB5gDh-Stf@%3ixr8;H4-xz7N_WEa)iv{3>+*<{tSs1mg@yRg<O%4(Y|qRdfi5oMn>
+z6^OEhwFRQAvdJvUthHuQ_CZs=C@ZMV7iHy53q)Cd?E+EudXq_%nQBd<Y)um{%JOP?
+ztts6!&AVPa4!@5y=80ORO`ND@ILh41npjzm){su?L{>d>F9r@$#cSi!6Q+@j(z+Tm
+z5MxG6tTtBAoCIw2!Q+7+^}*4=vwZL{;ORbi0I=Ez_X3{igS!AH_~0Pm(LOkFT9Ar7
+z%W0%lHL59=kE~E>{9M%b%2Yq}!(BMXtpMpT7PHS{Edrgv7>fW;2bKTm@w|_?$Dnf$
+z@S-0)o~MB`fJch)qrfKt_XW=aokp5y;1Gn@!d7qaLBPL4{_PpeW0<op;~d!pyasqH
+z@EPEf!1ECP1-uFPAov$Zy8*NX@&TX^5Uxa=6TB9b2K)ZPO28^uDpR4q?zxGxs9g3F
+zolkcLO<$ru-pZ;gFR`wEwX{phMw;*{w&xV3nfAE)Zr;BlLbS7wWSHYR@rnwiDEr_J
+zb~aHOjQ8%mUq!f>=GoiG7C}a1ij~o<7o_T{4Nnhm>q*Zybjet%j^T?dI%~V6ck$_;
+zOB>?&C{3i;hLi)fBHPmo?V?0oo&u%A_6_jO-+Mg!z}KOwCtv2nsxPy!8|v)T$(JYg
+zyA^h|$ph-goMq=;JfmoO;Y{n#e?NO%_OQ<ocW~92`kyO>I0+w@;TjpPlwp?)zb(V-
+zWO$Vfm&&kHhItu&RE9HUSS`beGCW#_RWjT|hLtjW<8u4@a?9|KGF&Iahh(@~hIhzt
+zxeRZR;W8OsF2lt#Y?k3{8J;D>X(IOE!Scq4cN@XjLXd>Lp<BOC;EY0d6X>Bk4+?O)
+z13-LYCofME`D~FJMeY#!29bX%@}ETB2k#`w4&5OjK19SBBF`2%-6^2>1tO+91voAV
+z_W-VYJXXXh=`|QVcn!x&@q^c!!hH+6QwDe0uh7G*IpIC33z2v|$Rd!CuKFxV_1+bs
+zw4_rHIbQb(cN_x2!-6qqg4^+P<)+8F0!k`ix?2_rPWG`SVRgW?Z=kyobVsTI7~6Is
+z-i`drU<}(Ts}ku^^;WviAU(6`4&5D|Qe0&C|3b-hSx(R4a|lyRMR00dbW9QpG+6Dp
+z88JpbE}jK-2~JijI{AeJhxvD5T@~SqZhqYZdMJ9b-u@AaK8n76gA_v)!xSSGYJV1O
+zvvc$rN~gEm^(8FYH=GL~$&+W!h{nweV=;?HK28>$XT^`j>g1xOx9%n*zF`Xy(Ka&z
+z_*~`<<TxBGnhelKFZvY00UJv!_>={8OJVdP&Q7-@bb!M5P8*{2PQ75kZuMG%emiBa
+z1$-$HEYQ6Q(H%0FQ)n_9$KVzoWuq@J8CbM~M|Mtq4y;+pxR4GXzjF%n1o-a>iyxVb
+z?rs|N?RY;HiJpkNE5p~Gs1I4`zh^$Xe|5@o{@!mJdR<!objp<}eLsA_xa!3m&90;a
+zfBovcqMGP=YfO809C`0z@awbE%}-o^tRnOxzhtzgVdA_MOE;FB-BbGh(>w0pur}w<
+z14hpK`qA??>t{2DZ+-jqk0Xa1Jb!S?N1l&Y=UsXCY-{Yf`F%FNkua><eq?P$zc<em
+z+}BjN{-1px|26vav^n3cG?ZRndN()chmAKbO`bcls_$3q;&XG?>As&haem%+-|afM
+z`9|HeIg{!(Rj3`?Uw-=8q1?nVQ3t!#H7eup@3sDje_lnWpXNU>XB!*)_>G*+jelJ*
+z>89?~7SrO=Kfk!J_n^RlvnSSM+<T?xmE2W<gYKIjyYJkwkVjv<=}D@ZlGx?0@!A9N
+zy$APPe~lk`@9gd2O54qKug^d5!@jLk-TCuB{c3*Umvi_1l6pGu!wGxY6N`Un{p&VM
+zaMN>h1}=VK+g3KPbMqJDO}2m?b6@HI^`$pf`*m`p1vxt%czfaGXSz&(`|1Oyx(_oS
+zddKkM$`}5zF>lD3pRT;Hd3|<j<p-1ec<!BopJxXbKU#0xvhCl!CahicM$wVOb^RP~
+z8EwXG<F78O&y7x6z5T%RKb-HcvMtN{B=^4V?}d-r^3JNi9s7IZU$mEA9yKuO)Pa-Q
+zZ4Fme=g-J)xm@<pzrX4nShi~S;cIImE)M?Y@|s6K@tZYffA6l>>+c@=$=xq4I`y6H
+z#D#%#27Gqp%?&kA{PbA#`QtU8CcakKzjeK1n&Y*(pLf3SY|$}&%A5X&qAM+ba=fx{
+z|A7ZDcYEi-k55~}`knjc(&9MN_j~$&-Q!@w1x~XeBC79of9pB@w5#faevXq(1FPOx
+z6|yyEMx{3CU+;$xjp}UJ*KN;7^A@BPFMWRZ%KQHNzXB33>Q7FXZrXY}WZ|almps<w
+zvxO5r&aPd~5BiJIZ^GwizfM>@@6z)_cT7ln;O)-mGg2Oz@!Y7r$E=|b*5w=xSbE=%
+zlj}cp#;3hzsCuRG^~jrd)f7K=)UPLZCGcF+vW!l3p7pO>t;&vhGWX=JDO(jmD_`FJ
+z^{d}qt=lkc$i~?@p$_*?x^1h5pPx~)ZRq_`M>{2a(^`_dY{H<I8`=ABUQ56F@e_}P
+z7d_0>l{3Cj{jK~<``DoiD$^%^cT%-x@asRE?rZJdeL(eo%cOpZd+%P6boSSv!`W=n
+zgU`-V?jHVQ*zOq-87Id*zN2{j<Fn?^JiK_VWl?h9{Es&OMcwDdhu?>u<MVc$d${i-
+zHO4KK+fQ8MUVU=?i+!p`Dfcf)(WF;>Iritboc+!W`m9sx9NRqShJ>fec1J#y8~AI`
+zrZ1GkmR#HU_nc{#9d)x8O#joAy$>J$^5p9Nx$1wsTDkMu3s@)A->hMZe+I9@f;DCO
+z=ualabY4ko5mU^;u>WIE8L5LPo$vi=DYY<Z089d5=@Rs$d&W50wms7Na~KjyuNsMo
+zRBc+qjXeSV4ZpN5Qoi-jA)>ppwEiK;$R4eI+d;IxkshsiM2irX@*_FXQy^LoDNJi3
+zQ7MH%q$}xvg78&QkJetI<v#I}UI}Eho|8RVvx#WUmLBqvp3NX^Ap||zD-iL(k{#mY
+zLlg*UY|FrX?_uN9pYTZf^MJ_S6cFt#h-hy?@w6|I?EQ=|`49)H!N!Cr0Cgih6i0+*
+zUf?LEaJQZAx$p2Phm^0*M^D%n3~qlnn%aUMvPog88``tby>%*|^howdrwfSmXfIO-
+zJ;?^?N_w=X=?Wq}+T%3*hCQ5bguF?Q?&rFpM`@);vR4lQm6h~_`}V`UckLw~Nsq!w
+zASw&#8B;;SQO^iVk7REq1d<-@?Uq1~e32eW&j<n8C40jE1Bmke9{{<Y$*W_N<n;dr
+lG9&;_dC}7dB3sgv1HBL_5<)3>-6u@C<`Fm-`XrR}{s;MgrMCb8
+
+diff --git a/proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc b/proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc
+deleted file mode 100644
+index 1a6b0b3..0000000
+--- a/proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc
++++ /dev/null
+@@ -1,729 +0,0 @@
+-on property:sys.boot_completed=1
+-    setprop vendor.powerhal.boot_complete 1
+-
+-on post-fs-data
+-    mkdir /data/vendor/powerhal 0775 system system
+-
+-# EAS. sched
+-    chown system system /dev/stune/schedtune.boost
+-    chmod 0664 /dev/stune/schedtune.boost
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_uclamp_min
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_uclamp_min
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_fg_uclamp_min
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_fg_uclamp_min
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_bg_uclamp_min
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_bg_uclamp_min
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_ta_uclamp_min
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_ta_uclamp_min
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perf_uclamp_min
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perf_uclamp_min
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perf_fg_uclamp_min
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perf_fg_uclamp_min
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perf_bg_uclamp_min
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perf_bg_uclamp_min
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perf_ta_uclamp_min
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perf_ta_uclamp_min    
+-    chown system system /sys/devices/system/cpu/sched/idle_prefer
+-    chmod 0664 /sys/devices/system/cpu/sched/idle_prefer
+-    chown system system /dev/stune/top-app/schedtune.prefer_idle
+-    chmod 0664 /dev/stune/top-app/schedtune.prefer_idle
+-    chown system system /dev/stune/foreground/schedtune.prefer_idle
+-    chmod 0664 /dev/stune/foreground/schedtune.prefer_idle
+-    chown system system /sys/devices/system/cpu/sched/sched_boost
+-    chmod 0664 /sys/devices/system/cpu/sched/sched_boost
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/sched_boost
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/sched_boost
+-    chown system system /dev/stune/background/schedtune.boost
+-    chmod 0664 /dev/stune/background/schedtune.boost
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_schedplus_down_throttle
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_schedplus_down_throttle
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_schedplus_up_throttle
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_schedplus_up_throttle
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_schedplus_sync_flag
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_schedplus_sync_flag
+-    chown system system /sys/devices/system/cpu/sched/cpu_prefer
+-    chmod 0664 /sys/devices/system/cpu/sched/cpu_prefer
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/cpu_prefer
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/cpu_prefer
+-    chown system system /dev/cpuset/foreground/prefer_cpu
+-    chmod 0664 /dev/cpuset/foreground/prefer_cpu
+-    chown system system /dev/cpuset/background/prefer_cpu
+-    chmod 0664 /dev/cpuset/background/prefer_cpu
+-    chown system system /dev/cpuset/top-app/prefer_cpu
+-    chmod 0664 /dev/cpuset/top-app/prefer_cpu
+-    chown system system /dev/cpuset/system-background/prefer_cpu
+-    chmod 0664 /dev/cpuset/system-background/prefer_cpu
+-    chown system system /sys/module/cache_ctrl/parameters/enable
+-    chmod 0664 /sys/module/cache_ctrl/parameters/enable
+-    chown system system /sys/devices/system/cpu/cpu4/core_ctl/offline_throttle_ms
+-    chmod 0660 /sys/devices/system/cpu/cpu4/core_ctl/offline_throttle_ms
+-    chown system system /sys/devices/system/cpu/cpu7/core_ctl/offline_throttle_ms
+-    chmod 0660 /sys/devices/system/cpu/cpu7/core_ctl/offline_throttle_ms
+-    chown system system /sys/devices/system/cpu/cpu0/core_ctl/btask_up_thresh
+-    chmod 0660 /sys/devices/system/cpu/cpu0/core_ctl/btask_up_thresh
+-    chown system system /sys/devices/system/cpu/cpu4/core_ctl/btask_up_thresh
+-    chmod 0660 /sys/devices/system/cpu/cpu4/core_ctl/btask_up_thresh
+-    chown system system /sys/devices/system/cpu/cpu7/core_ctl/cpu_tj_degree
+-    chmod 0660 /sys/devices/system/cpu/cpu7/core_ctl/cpu_tj_degree
+-    chown system system /sys/devices/system/cpu/cpu7/core_ctl/cpu_tj_btask_thresh
+-    chmod 0660 /sys/devices/system/cpu/cpu7/core_ctl/cpu_tj_btask_thresh
+-    chown system system /sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/schedutil/down_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/schedutil/down_rate_limit_us
+-    chown system system /dev/stune/foreground/schedtune.uclamp.min
+-    chmod 0660 /dev/stune/foreground/schedtune.uclamp.min
+-    chown system system /dev/stune/background/schedtune.uclamp.min
+-    chmod 0660 /dev/stune/foreground/schedtune.uclamp.max
+-    chown system system /dev/stune/foreground/schedtune.uclamp.max
+-    chmod 0660 /dev/stune/background/schedtune.uclamp.min
+-    chown system system /dev/stune/top-app/schedtune.uclamp.min
+-    chmod 0660 /dev/stune/top-app/schedtune.uclamp.min
+-    chown system system /dev/cpuctl/foreground/cpu.uclamp.min
+-    chmod 0660 /dev/cpuctl/foreground/cpu.uclamp.min
+-    chown system system /dev/cpuctl/background/cpu.uclamp.min
+-    chmod 0660 /dev/cpuctl/background/cpu.uclamp.min
+-    chown system system /dev/cpuctl/top-app/cpu.uclamp.min
+-    chmod 0660 /dev/cpuctl/top-app/cpu.uclamp.min
+-    chown system system /dev/cpuctl/system/cpu.uclamp.min
+-    chmod 0660 /dev/cpuctl/system/cpu.uclamp.min
+-    chown system system /dev/cpuctl/system-background/cpu.uclamp.min
+-    chmod 0660 /dev/cpuctl/system-background/cpu.uclamp.min
+-    chown system system /dev/cpuctl/rt/cpu.uclamp.min
+-    chmod 0660 /dev/cpuctl/rt/cpu.uclamp.min
+-    chown system system /dev/cpuctl/foreground/cpu.uclamp.latency_sensitive
+-    chmod 0660 /dev/cpuctl/foreground/cpu.uclamp.latency_sensitive
+-    chown system system /dev/cpuctl/background/cpu.uclamp.latency_sensitive
+-    chmod 0660 /dev/cpuctl/background/cpu.uclamp.latency_sensitive
+-    chown system system /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive
+-    chmod 0660 /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive
+-    chown system system /dev/cpuctl/system/cpu.uclamp.latency_sensitive
+-    chmod 0660 /dev/cpuctl/system/cpu.uclamp.latency_sensitive
+-    chown system system /dev/cpuctl/system-background/cpu.uclamp.latency_sensitive
+-    chmod 0660 /dev/cpuctl/system-background/cpu.uclamp.latency_sensitive
+-    chown system system /dev/cpuctl/rt/cpu.uclamp.latency_sensitive
+-    chmod 0660 /dev/cpuctl/rt/cpu.uclamp.latency_sensitive
+-    chown system system /dev/cpuctl/foreground/cpu.uclamp.max
+-    chmod 0660 /dev/cpuctl/foreground/cpu.uclamp.max
+-    chown system system /dev/cpuctl/background/cpu.uclamp.max
+-    chmod 0660 /dev/cpuctl/background/cpu.uclamp.max
+-    chown system system /dev/cpuctl/top-app/cpu.uclamp.max
+-    chmod 0660 /dev/cpuctl/top-app/cpu.uclamp.max
+-    chown system system /dev/cpuctl/rt/cpu.uclamp.max
+-    chmod 0660 /dev/cpuctl/rt/cpu.uclamp.max
+-    chown system system /dev/cpuctl/system/cpu.uclamp.max
+-    chmod 0660 /dev/cpuctl/system/cpu.uclamp.max
+-    chown system system /dev/cpuctl/system-background/cpu.uclamp.max
+-    chmod 0660 /dev/cpuctl/system-background/cpu.uclamp.max
+-    chown system system /dev/cpuset/top-app/cpus
+-    chmod 0660 /dev/cpuset/top-app/cpus
+-    chown system system /sys/devices/system/cpu/cpufreq/policy0/up_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy0/up_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy0/down_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy0/down_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy4/up_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy4/up_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy4/down_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy4/down_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy7/up_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy7/up_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy7/down_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy7/down_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy0/sugov_ext/up_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy0/sugov_ext/up_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy4/sugov_ext/up_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy4/sugov_ext/up_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy7/sugov_ext/up_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy7/sugov_ext/up_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy6/sugov_ext/up_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy6/sugov_ext/up_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy0/sugov_ext/down_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy0/sugov_ext/down_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy4/sugov_ext/down_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy4/sugov_ext/down_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy6/sugov_ext/down_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy6/sugov_ext/down_rate_limit_us
+-    chown system system /sys/devices/system/cpu/cpufreq/policy7/sugov_ext/down_rate_limit_us
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy7/sugov_ext/down_rate_limit_us
+-    chown system system /sys/module/mtk_core_ctl/parameters/policy_enable
+-    chmod 0660 /sys/module/mtk_core_ctl/parameters/policy_enable
+-
+-# Task turbo
+-    chown system system /sys/module/task_turbo/parameters/feats
+-    chmod 0664 /sys/module/task_turbo/parameters/feats
+-
+-# BW monitor
+-    chown system system /proc/fliperfs/cg_enable
+-    chmod 0664 /proc/fliperfs/cg_enable
+-    chown system system /proc/fliperfs/cg_threshold
+-    chmod 0664 /proc/fliperfs/cg_threshold
+-    chown system system /proc/fliperfs/cg_threshold_ddr3
+-    chmod 0664 /proc/fliperfs/cg_threshold_ddr3
+-    chown system system /proc/fliperfs/perf
+-    chmod 0664 /proc/fliperfs/perf
+-    chown system system /proc/fliperfs/perf_ddr3
+-    chmod 0664 /proc/fliperfs/perf_ddr3
+-    chown system system /proc/fliperfs/emi
+-    chmod 0664 /proc/fliperfs/emi
+-    chown system system /proc/perfmgr/boost_ctrl/dram_ctrl/emi
+-    chmod 0664 /proc/perfmgr/boost_ctrl/dram_ctrl/emi
+-    chown system system /proc/perfmgr/boost_ctrl/dram_ctrl/ddr
+-    chmod 0664 /proc/perfmgr/boost_ctrl/dram_ctrl/ddr
+-    chown system system /proc/perfmgr/boost_ctrl/dram_ctrl/ddr_lp5
+-    chmod 0664 /proc/perfmgr/boost_ctrl/dram_ctrl/ddr_lp5
+-    chown system system /proc/perfmgr/boost_ctrl/dram_ctrl/ddr_lp5_hfr
+-    chmod 0664 /proc/perfmgr/boost_ctrl/dram_ctrl/ddr_lp5_hfr
+-    chown system system /proc/perfmgr/boost_ctrl/dram_ctrl/vcore
+-    chmod 0664 /proc/perfmgr/boost_ctrl/dram_ctrl/vcore
+-    chown system system /proc/perfmgr/boost_ctrl/dram_ctrl/vcore_lp3
+-    chmod 0664 /proc/perfmgr/boost_ctrl/dram_ctrl/vcore_lp3
+-    chown system system /sys/class/devfreq/mtk-dvfsrc-devfreq/userspace/set_freq
+-    chmod 0664 /sys/class/devfreq/mtk-dvfsrc-devfreq/userspace/set_freq
+-
+-# CPU freq
+-    chown system system /proc/cpufreq/cpufreq_cci_mode
+-    chmod 0664 /proc/cpufreq/cpufreq_cci_mode
+-    chown system system /proc/cpuhvfs/cpufreq_cci_mode
+-    chmod 0664 /proc/cpuhvfs/cpufreq_cci_mode
+-    chown system system /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
+-    chown system system /sys/devices/system/cpu/cpufreq/policy4/scaling_min_freq
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy4/scaling_min_freq
+-    chown system system /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq
+-    chown system system /sys/devices/system/cpu/cpufreq/policy7/scaling_min_freq
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy7/scaling_min_freq
+-    chown system system /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq
+-    chown system system /sys/devices/system/cpu/cpufreq/policy4/scaling_max_freq
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy4/scaling_max_freq
+-    chown system system /sys/devices/system/cpu/cpufreq/policy6/scaling_max_freq
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy6/scaling_max_freq
+-    chown system system /sys/devices/system/cpu/cpufreq/policy7/scaling_max_freq
+-    chmod 0660 /sys/devices/system/cpu/cpufreq/policy7/scaling_max_freq
+-
+-# perfmgr
+-    chown system system /proc/perfmgr/smart/app_is_sports
+-    chmod 0660 /proc/perfmgr/smart/app_is_sports
+-    chown system system /proc/perfmgr/legacy/perfserv_core
+-    chmod 0664 /proc/perfmgr/legacy/perfserv_core
+-    chown system system /proc/perfmgr/legacy/perfserv_freq
+-    chmod 0664 /proc/perfmgr/legacy/perfserv_freq
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_ta_boost
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_ta_boost
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_fg_boost
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_fg_boost
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_bg_boost
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_bg_boost
+-    chown system system /proc/perfmgr/boost_ctrl/cpu_ctrl/perfserv_freq
+-    chmod 0664 /proc/perfmgr/boost_ctrl/cpu_ctrl/perfserv_freq
+-    chown system system /proc/perfmgr/boost_ctrl/cpu_ctrl/perfserv_core
+-    chmod 0660 /proc/perfmgr/boost_ctrl/cpu_ctrl/perfserv_core
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_ext_launch_mon
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_ext_launch_mon
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/m_sched_migrate_cost_n
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/m_sched_migrate_cost_n
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/sched_big_task_rotation
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/sched_big_task_rotation
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/sched_stune_task_thresh
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/sched_stune_task_thresh
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_prefer_idle
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_prefer_idle
+-    chown system system /proc/perfmgr/boost_ctrl/eas_ctrl/perf_prefer_idle
+-    chmod 0664 /proc/perfmgr/boost_ctrl/eas_ctrl/perf_prefer_idle
+-    chown system system /proc/perfmgr/boost_ctrl/topo_ctrl/is_big_little
+-    chmod 0664 /proc/perfmgr/boost_ctrl/topo_ctrl/is_big_little
+-    chown system system /proc/perfmgr/boost_ctrl/topo_ctrl/nr_clusters
+-    chmod 0664 /proc/perfmgr/boost_ctrl/topo_ctrl/nr_clusters
+-    chown system system /proc/perfmgr/boost_ctrl/topo_ctrl/cpus_per_cluster
+-    chmod 0664 /proc/perfmgr/boost_ctrl/topo_ctrl/cpus_per_cluster
+-    chown system system /proc/perfmgr/tchbst/user/usrtch
+-    chmod 0664 /proc/perfmgr/tchbst/user/usrtch
+-    chown system system /sys/module/mtk_fpsgo/parameters/cfp_onoff
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/cfp_onoff
+-    chown system system /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_enable
+-    chmod 0664 /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_enable
+-    chown system system /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_polling_ms
+-    chmod 0664 /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_polling_ms
+-    chown system system /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_up_loading
+-    chmod 0664 /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_up_loading
+-    chown system system /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_down_loading
+-    chmod 0664 /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_down_loading
+-    chown system system /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_up_time
+-    chmod 0664 /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_up_time
+-    chown system system /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_down_time
+-    chmod 0664 /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_down_time
+-    chown system system /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_up_opp
+-    chmod 0664 /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_up_opp
+-    chown system system /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_down_opp
+-    chmod 0664 /proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_down_opp
+-    chown system system /proc/perfmgr/boost_ctrl/cpu_ctrl/perfserv_iso_cpu
+-    chmod 0660 /proc/perfmgr/boost_ctrl/cpu_ctrl/perfserv_iso_cpu
+-    chown system system /proc/perfmgr/boost_ctrl/cpu_ctrl/perfserv_all_cpu_deisolated
+-    chmod 0660 /proc/perfmgr/boost_ctrl/cpu_ctrl/perfserv_all_cpu_deisolated
+-    chown system system /proc/perfmgr/syslimiter/syslimiter_force_disable
+-    chmod 0664 /proc/perfmgr/syslimiter/syslimiter_force_disable
+-    chown system system /proc/perfmgr/syslimiter/syslimiter_tolerance_percent
+-    chmod 0664 /proc/perfmgr/syslimiter/syslimiter_tolerance_percent
+-    chown system system /proc/perfmgr/syslimiter/syslimiter_limit_freq
+-    chmod 0660 /proc/perfmgr/syslimiter/syslimiter_limit_freq
+-
+-# GED, GPU
+-    chown system system /sys/module/ged/parameters/gx_top_app_pid
+-    chmod 0660 /sys/module/ged/parameters/gx_top_app_pid
+-    chown system system /sys/module/ged/parameters/gx_force_cpu_boost
+-    chmod 0660 /sys/module/ged/parameters/gx_force_cpu_boost
+-    chown system system /sys/kernel/ged/hal/timer_base_dvfs_margin
+-    chmod 0664 /sys/kernel/ged/hal/timer_base_dvfs_margin
+-    chown system system /sys/kernel/ged/hal/loading_base_dvfs_step
+-    chmod 0664 /sys/kernel/ged/hal/loading_base_dvfs_step
+-    chown system system /sys/kernel/ged/hal/dvfs_margin_value
+-    chmod 0664 /sys/kernel/ged/hal/dvfs_margin_value
+-    chown system system /sys/kernel/ged/hal/dvfs_cwaitg
+-    chmod 0664 /sys/kernel/ged/hal/dvfs_cwaitg
+-    chown system system /sys/kernel/ged/hal/dvfs_loading_mode
+-    chmod 0664 /sys/kernel/ged/hal/dvfs_loading_mode
+-    chown system system /sys/class/misc/mali0/device/power_policy
+-    chmod 0664 /sys/class/misc/mali0/device/power_policy
+-    chown system system /sys/class/misc/mali0/device/pm_poweroff
+-    chmod 0660 /sys/class/misc/mali0/device/pm_poweroff
+-    chown system system /sys/kernel/ged/hal/total_gpu_freq_level_count
+-    chmod 0664 /sys/kernel/ged/hal/total_gpu_freq_level_count
+-    chown system system /sys/kernel/ged/hal/custom_boost_gpu_freq
+-    chmod 0664 /sys/kernel/ged/hal/custom_boost_gpu_freq
+-    chown system system /sys/kernel/ged/hal/custom_upbound_gpu_freq
+-    chmod 0664 /sys/kernel/ged/hal/custom_upbound_gpu_freq
+-    chown system system /sys/kernel/ged/hal/dcs_mode
+-    chmod 0664 /sys/kernel/ged/hal/dcs_mode
+-    chown system system /sys/kernel/ged/hal/fw_idle
+-    chmod 0664 /sys/kernel/ged/hal/fw_idle
+-    chown system system /sys/kernel/ged/hal/gpu_boost_level
+-    chmod 0664 /sys/kernel/ged/hal/gpu_boost_level
+-
+-
+-# PPM
+-    chown system system /proc/ppm/policy_status
+-    chmod 0664 /proc/ppm/policy_status
+-    chown system system /proc/ppm/policy/userlimit_boost
+-    chmod 0664 /proc/ppm/policy/userlimit_boost
+-    chown system system /proc/ppm/policy/hard_userlimit_cpu_freq
+-    chmod 0664 /proc/ppm/policy/hard_userlimit_cpu_freq
+-
+-# Cache
+-    chown system system /sys/module/ca_drv/parameters/enable
+-    chmod 0664 /sys/module/ca_drv/parameters/enable
+-    chown system system /sys/module/pftch_qos/parameters/enable
+-    chmod 0664 /sys/module/pftch_qos/parameters/enable
+-
+-# FPSGO
+-    chown system system /sys/module/fbt_cpu/parameters/bhr_opp
+-    chmod 0664 /sys/module/fbt_cpu/parameters/bhr_opp
+-    chown system system /sys/module/fbt_cpu/parameters/bhr
+-    chmod 0664 /sys/module/fbt_cpu/parameters/bhr
+-    chown system system /sys/module/fbt_cpu/parameters/floor_bound
+-    chmod 0664 /sys/module/fbt_cpu/parameters/floor_bound
+-    chown system system /sys/module/fbt_cpu/parameters/kmin
+-    chmod 0664 /sys/module/fbt_cpu/parameters/kmin
+-    chown system system /sys/module/fbt_cpu/parameters/variance
+-    chmod 0660 /sys/module/fbt_cpu/parameters/variance
+-    chown system system /sys/module/mtk_fpsgo/parameters/bhr_opp
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/bhr_opp
+-    chown system system /sys/module/mtk_fpsgo/parameters/bhr
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/bhr
+-    chown system system /sys/module/mtk_fpsgo/parameters/floor_bound
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/floor_bound
+-    chown system system /sys/module/mtk_fpsgo/parameters/kmin
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/kmin
+-    chown system system /sys/kernel/fpsgo/fstb/fstb_tune_dfps_ceiling
+-    chmod 0664 /sys/kernel/fpsgo/fstb/fstb_tune_dfps_ceiling
+-    chown system system /sys/kernel/fpsgo/fstb/fstb_soft_level
+-    chmod 0664 /sys/kernel/fpsgo/fstb/fstb_soft_level
+-    chown system system /sys/kernel/fpsgo/fstb/fstb_fps_list
+-    chmod 0664 /sys/kernel/fpsgo/fstb/fstb_fps_list
+-    chown system system /proc/cm_mgr/dbg_cm_mgr
+-    chmod 0664 /proc/cm_mgr/dbg_cm_mgr
+-    chown system system /sys/kernel/cm_mgr/dbg_cm_mgr
+-    chmod 0664 /sys/kernel/cm_mgr/dbg_cm_mgr
+-    chown system system /sys/kernel/fpsgo/minitop/enable
+-    chmod 0664 /sys/kernel/fpsgo/minitop/enable
+-    chown system system /sys/kernel/fpsgo/minitop/thrs_heavy
+-    chmod 0664 /sys/kernel/fpsgo/minitop/thrs_heavy
+-    chown system system /sys/kernel/fpsgo/fstb/fstb_fteh_list
+-    chmod 0664 /sys/kernel/fpsgo/fstb/fstb_fteh_list
+-    chown system system /sys/kernel/fpsgo/eara/ai_bench
+-    chmod 0664 /sys/kernel/fpsgo/eara/ai_bench
+-    chown system system /sys/kernel/fpsgo/common/gpu_block_boost
+-    chmod 0664 /sys/kernel/fpsgo/common/gpu_block_boost
+-    chown system system /sys/kernel/fpsgo/fbt/boost_ta
+-    chmod 0664 /sys/kernel/fpsgo/fbt/boost_ta
+-    chown system system /sys/kernel/fpsgo/fstb/margin_mode
+-    chmod 0664 /sys/kernel/fpsgo/fstb/margin_mode
+-    chown system system /sys/kernel/fpsgo/fstb/margin_mode_dbnc_a
+-    chmod 0664 /sys/kernel/fpsgo/fstb/margin_mode_dbnc_a
+-    chown system system /sys/kernel/fpsgo/fstb/margin_mode_dbnc_b
+-    chmod 0664 /sys/kernel/fpsgo/fstb/margin_mode_dbnc_b
+-    chown system system /sys/kernel/fpsgo/fstb/margin_mode_gpu
+-    chmod 0664 /sys/kernel/fpsgo/fstb/margin_mode_gpu
+-    chown system system /sys/kernel/fpsgo/fstb/margin_mode_gpu_dbnc_a
+-    chmod 0664 /sys/kernel/fpsgo/fstb/margin_mode_gpu_dbnc_a
+-    chown system system /sys/kernel/fpsgo/fstb/margin_mode_gpu_dbnc_b
+-    chmod 0664 /sys/kernel/fpsgo/fstb/margin_mode_gpu_dbnc_b
+-    chown system system /sys/kernel/fpsgo/fstb/jump_check_num
+-    chmod 0664 /sys/kernel/fpsgo/fstb/jump_check_num
+-    chown system system /sys/kernel/fpsgo/fstb/jump_check_q_pct
+-    chmod 0664 /sys/kernel/fpsgo/fstb/jump_check_q_pct
+-    chown system system /sys/kernel/fpsgo/fstb/set_render_max_fps
+-    chown system system /sys/kernel/fpsgo/fstb/set_render_no_ctrl
+-    chown system system /sys/kernel/fpsgo/fstb/set_ui_ctrl
+-    chmod 0660 /sys/kernel/fpsgo/fstb/set_render_max_fps
+-    chmod 0660 /sys/kernel/fpsgo/fstb/set_render_no_ctrl
+-    chmod 0660 /sys/kernel/fpsgo/fstb/set_ui_ctrl
+-    chown system system /sys/kernel/eara_thermal/enable
+-    chmod 0660 /sys/kernel/eara_thermal/enable
+-    chown system system /sys/module/fbt_cpu/parameters/rescue_percent
+-    chmod 0664 /sys/module/fbt_cpu/parameters/rescue_percent
+-    chown system system /sys/module/fbt_cpu/parameters/rescue_enhance_f
+-    chmod 0664 /sys/module/fbt_cpu/parameters/rescue_enhance_f
+-    chown system system /sys/module/fbt_cpu/parameters/rescue_opp_c
+-    chmod 0664 /sys/module/fbt_cpu/parameters/rescue_opp_c
+-    chown system system /sys/module/fbt_cpu/parameters/rescue_second_enable
+-    chmod 0664 /sys/module/fbt_cpu/parameters/rescue_second_enable
+-    chown system system /sys/module/fbt_cpu/parameters/rescue_second_time
+-    chmod 0664 /sys/module/fbt_cpu/parameters/rescue_second_time
+-    chown system system /sys/module/fbt_cpu/parameters/rescue_second_group
+-    chmod 0664 /sys/module/fbt_cpu/parameters/rescue_second_group
+-    chown system system /sys/module/fbt_cpu/parameters/rescue_second_enhance_f
+-    chmod 0664 /sys/module/fbt_cpu/parameters/rescue_second_enhance_f
+-    chown system system /sys/module/mtk_fpsgo/parameters/rescue_percent
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/rescue_percent
+-    chown system system /sys/module/mtk_fpsgo/parameters/rescue_enhance_f
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/rescue_enhance_f
+-    chown system system /sys/module/mtk_fpsgo/parameters/rescue_opp_c
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/rescue_opp_c
+-    chown system system /sys/module/mtk_fpsgo/parameters/rescue_opp_f
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/rescue_opp_f
+-    chown system system /sys/module/mtk_fpsgo/parameters/rescue_second_enable
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/rescue_second_enable
+-    chown system system /sys/module/mtk_fpsgo/parameters/rescue_second_time
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/rescue_second_time
+-    chown system system /sys/module/mtk_fpsgo/parameters/rescue_second_group
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/rescue_second_group
+-    chown system system /sys/module/mtk_fpsgo/parameters/rescue_second_enhance_f
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/rescue_second_enhance_f
+-    chown system system /sys/module/mtk_fpsgo/parameters/check_running
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/check_running
+-    chown system system /sys/module/mtk_fpsgo/parameters/rescue_second_g_enable
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/rescue_second_g_enable
+-    chown system system /sys/kernel/fpsgo/fbt/ultra_rescue
+-    chmod 0664 /sys/kernel/fpsgo/fbt/ultra_rescue
+-    chown system system /sys/module/fbt_cpu/parameters/deqtime_bound
+-    chmod 0664 /sys/module/fbt_cpu/parameters/deqtime_bound
+-    chown system system /sys/module/fbt_cpu/parameters/short_rescue_ns
+-    chmod 0664 /sys/module/fbt_cpu/parameters/short_rescue_ns
+-    chown system system /sys/module/fbt_cpu/parameters/min_rescue_percent
+-    chmod 0664 /sys/module/fbt_cpu/parameters/min_rescue_percent
+-    chown system system /sys/module/fbt_cpu/parameters/adjust_loading
+-    chmod 0664 /sys/module/fbt_cpu/parameters/adjust_loading
+-    chown system system /sys/module/fbt_cpu/parameters/loading_adj_cnt
+-    chmod 0664 /sys/module/fbt_cpu/parameters/loading_adj_cnt
+-    chown system system /sys/module/fbt_cpu/parameters/loading_debnc_cnt
+-    chmod 0664 /sys/module/fbt_cpu/parameters/loading_debnc_cnt
+-    chown system system /sys/module/fbt_cpu/parameters/loading_time_diff
+-    chmod 0664 /sys/module/fbt_cpu/parameters/loading_time_diff
+-    chown system system /sys/module/fbt_cpu/parameters/loading_th
+-    chmod 0664 /sys/module/fbt_cpu/parameters/loading_th
+-    chown system system /sys/module/mtk_fpsgo/parameters/deqtime_bound
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/deqtime_bound
+-    chown system system /sys/module/mtk_fpsgo/parameters/short_rescue_ns
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/short_rescue_ns
+-    chown system system /sys/module/mtk_fpsgo/parameters/min_rescue_percent
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/min_rescue_percent
+-    chown system system /sys/module/mtk_fpsgo/parameters/adjust_loading
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/adjust_loading
+-    chown system system /sys/module/mtk_fpsgo/parameters/adjust_loading_hwui_hint
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/adjust_loading_hwui_hint
+-    chown system system /sys/module/mtk_fpsgo/parameters/loading_adj_cnt
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/loading_adj_cnt
+-    chown system system /sys/module/mtk_fpsgo/parameters/loading_debnc_cnt
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/loading_debnc_cnt
+-    chown system system /sys/module/mtk_fpsgo/parameters/loading_time_diff
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/loading_time_diff
+-    chown system system /sys/module/mtk_fpsgo/parameters/loading_th
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/loading_th
+-    chown system system /sys/kernel/fpsgo/fbt/llf_task_policy
+-    chmod 0664 /sys/kernel/fpsgo/fbt/llf_task_policy
+-    chown system system /sys/kernel/fpsgo/fbt/light_loading_policy
+-    chmod 0664 /sys/kernel/fpsgo/fbt/light_loading_policy
+-    chown system system /sys/module/mtk_fpsgo/parameters/loading_ignore_enable
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/loading_ignore_enable
+-    chown system system /sys/kernel/fpsgo/fbt/thrm_temp_th
+-    chmod 0664 /sys/kernel/fpsgo/fbt/thrm_temp_th
+-    chown system system /sys/kernel/fpsgo/fbt/thrm_limit_cpu
+-    chmod 0664 /sys/kernel/fpsgo/fbt/thrm_limit_cpu
+-    chown system system /sys/kernel/fpsgo/fbt/thrm_sub_cpu
+-    chmod 0664 /sys/kernel/fpsgo/fbt/thrm_sub_cpu
+-    chown system system /sys/kernel/fpsgo/fbt/thrm_activate_fps
+-    chmod 0664 /sys/kernel/fpsgo/fbt/thrm_activate_fps
+-    chown system system /sys/module/fbt_cpu/parameters/cm_big_cap
+-    chmod 0664 /sys/module/fbt_cpu/parameters/cm_big_cap
+-    chown system system /sys/module/fbt_cpu/parameters/cm_tdiff
+-    chmod 0664 /sys/module/fbt_cpu/parameters/cm_tdiff
+-    chown system system /sys/module/mtk_fpsgo/parameters/cm_big_cap
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/cm_big_cap
+-    chown system system /sys/module/mtk_fpsgo/parameters/cm_tdiff
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/cm_tdiff
+-    chown system system /sys/module/fbt_cpu/parameters/boost_affinity
+-    chmod 0664 /sys/module/fbt_cpu/parameters/boost_affinity
+-    chown system system /sys/module/mtk_fpsgo/parameters/boost_affinity
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/boost_affinity
+-    chown system system /sys/module/mtk_fpsgo/parameters/boost_LR
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/boost_LR
+-    chown system system /sys/module/xgf/parameters/xgf_dep_frames
+-    chmod 0664 /sys/module/xgf/parameters/xgf_dep_frames
+-    chown system system /sys/module/xgf/parameters/xgf_extra_sub
+-    chmod 0664 /sys/module/xgf/parameters/xgf_extra_sub
+-    chown system system /sys/module/xgf/parameters/xgf_ema_dividend
+-    chmod 0664 /sys/module/xgf/parameters/xgf_ema_dividend
+-    chown system system /sys/module/mtk_fpsgo/parameters/xgf_dep_frames
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/xgf_dep_frames
+-    chown system system /sys/module/mtk_fpsgo/parameters/xgf_extra_sub
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/xgf_extra_sub
+-    chown system system /sys/module/mtk_fpsgo/parameters/xgf_ema_dividend
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/xgf_ema_dividend
+-    chown system system /sys/kernel/fpsgo/xgf/xgf_spid_list
+-    chmod 0664 /sys/kernel/fpsgo/xgf/xgf_spid_list
+-    chown system system /sys/kernel/gbe/gbe_enable1
+-    chmod 0664 /sys/kernel/gbe/gbe_enable1
+-    chown system system /sys/kernel/gbe/gbe_boost_list1
+-    chmod 0664 /sys/kernel/gbe/gbe_boost_list1
+-    chown system system /sys/kernel/gbe/gbe_enable2
+-    chmod 0664 /sys/kernel/gbe/gbe_enable2
+-    chown system system /sys/kernel/gbe/gbe2_timer2
+-    chmod 0664 /sys/kernel/gbe/gbe2_timer2
+-    chown system system /sys/kernel/gbe/gbe2_loading_th
+-    chmod 0664 /sys/kernel/gbe/gbe2_loading_th
+-    chown system system /sys/kernel/gbe/gbe2_fg_pid
+-    chmod 0664 /sys/kernel/gbe/gbe2_fg_pid
+-    chown system system /sys/kernel/gbe/gbe2_max_boost_cnt
+-    chmod 0664 /sys/kernel/gbe/gbe2_max_boost_cnt
+-    chown system system /sys/kernel/gbe/gbe_policy_mask
+-    chmod 0664 /sys/kernel/gbe/gbe_policy_mask
+-    chown system system /sys/kernel/gbe/gbe2_timer1
+-    chmod 0664 /sys/kernel/gbe/gbe2_timer1
+-    chown system system /sys/kernel/gbe/gbe_thrm_hdrm_thrs
+-    chmod 0664 /sys/kernel/gbe/gbe_thrm_hdrm_thrs
+-    chown system system /sys/kernel/gbe/gbe_cpu_1
+-    chmod 0664 /sys/kernel/gbe/gbe_cpu_1
+-    chown system system /sys/kernel/gbe/gbe_cpu_0
+-    chmod 0664 /sys/kernel/gbe/gbe_cpu_0
+-    chown system system /sys/kernel/fpsgo/fbt/switch_idleprefer
+-    chmod 0664 /sys/kernel/fpsgo/fbt/switch_idleprefer
+-    chown system system /sys/module/xgf/parameters/xgf_sp_name_id
+-    chmod 0664 /sys/module/xgf/parameters/xgf_sp_name_id
+-    chown system system /sys/module/xgf/parameters/xgf_spid_sub
+-    chmod 0664 /sys/module/xgf/parameters/xgf_spid_sub
+-    chown system system /sys/module/xgf/parameters/xgf_spid_ck_period
+-    chmod 0664 /sys/module/xgf/parameters/xgf_spid_ck_period
+-    chown system system /sys/module/mtk_fpsgo/parameters/xgf_sp_name_id
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/xgf_sp_name_id
+-    chown system system /sys/module/mtk_fpsgo/parameters/xgf_spid_sub
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/xgf_spid_sub
+-    chown system system /sys/module/mtk_fpsgo/parameters/xgf_spid_ck_period
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/xgf_spid_ck_period
+-    chown system system /sys/kernel/fpsgo/common/fpsgo_enable
+-    chmod 0664 /sys/kernel/fpsgo/common/fpsgo_enable
+-    chown system system /sys/kernel/fpsgo/common/force_onoff
+-    chmod 0660 /sys/kernel/fpsgo/common/force_onoff
+-    chown system system /sys/kernel/fpsgo/common/perfserv_ta
+-    chmod 0660 /sys/kernel/fpsgo/common/perfserv_ta
+-    chown system system /sys/kernel/fpsgo/common/stop_boost
+-    chmod 0664 /sys/kernel/fpsgo/common/stop_boost
+-    chown system system /sys/module/xgf/parameters/xgf_stddev_multi
+-    chmod 0664 /sys/module/xgf/parameters/xgf_stddev_multi
+-    chown system system /sys/module/mtk_fpsgo/parameters/xgf_stddev_multi
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/xgf_stddev_multi
+-    chown system system /sys/module/mtk_fpsgo/parameters/xgf_uboost
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/xgf_uboost
+-    chown system system /sys/module/mtk_fpsgo/parameters/uboost_enhance_f
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/uboost_enhance_f
+-    chown system system /sys/module/fbt_cpu/parameters/qr_enable
+-    chmod 0660 /sys/module/fbt_cpu/parameters/qr_enable
+-    chown system system /sys/module/fbt_cpu/parameters/qr_hwui_hint
+-    chmod 0660 /sys/module/fbt_cpu/parameters/qr_hwui_hint
+-    chown system system /sys/module/fbt_cpu/parameters/qr_t2wnt_x
+-    chmod 0660 /sys/module/fbt_cpu/parameters/qr_t2wnt_x
+-    chown system system /sys/module/fbt_cpu/parameters/qr_t2wnt_y_p
+-    chmod 0660 /sys/module/fbt_cpu/parameters/qr_t2wnt_y_p
+-    chown system system /sys/module/fbt_cpu/parameters/qr_t2wnt_y_n
+-    chmod 0660 /sys/module/fbt_cpu/parameters/qr_t2wnt_y_n
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_enable
+-    chmod 0664 /sys/module/mtk_fpsgo/parameters/gcc_enable
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_enq_bound_thrs
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_enq_bound_thrs
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_enq_bound_quota
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_enq_bound_quota
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_deq_bound_thrs
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_deq_bound_thrs
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_deq_bound_quota
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_deq_bound_quota
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_fps_margin
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_fps_margin
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_up_sec_pct
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_up_sec_pct
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_down_sec_pct
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_down_sec_pct
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_up_step
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_up_step
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_down_step
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_down_step
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_upper_clamp
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_upper_clamp
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_reserved_up_quota_pct
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_reserved_up_quota_pct
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_reserved_down_quota_pct
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_reserved_down_quota_pct
+-    chown system system /sys/module/mtk_fpsgo/parameters/qr_enable
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/qr_enable
+-    chown system system /sys/module/mtk_fpsgo/parameters/qr_hwui_hint
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/qr_hwui_hint
+-    chown system system /sys/module/mtk_fpsgo/parameters/qr_t2wnt_x
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/qr_t2wnt_x
+-    chown system system /sys/module/mtk_fpsgo/parameters/qr_t2wnt_y_p
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/qr_t2wnt_y_p
+-    chown system system /sys/module/mtk_fpsgo/parameters/qr_t2wnt_y_n
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/qr_t2wnt_y_n
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_hwui_hint
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_hwui_hint
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_enq_bound_thrs
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_enq_bound_thrs
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_enq_bound_quota
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_enq_bound_quota
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_deq_bound_thrs
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_deq_bound_thrs
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_deq_bound_quota
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_deq_bound_quota
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_fps_margin
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_fps_margin
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_up_sec_pct
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_up_sec_pct
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_down_sec_pct
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_down_sec_pct
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_up_step
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_up_step
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_down_step
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_down_step
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_upper_clamp
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_upper_clamp
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_reserved_up_quota_pct
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_reserved_up_quota_pct
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_reserved_down_quota_pct
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_reserved_down_quota_pct
+-    chown system system /sys/module/xgf/parameters/xgf_cfg_spid
+-    chmod 0660 /sys/module/xgf/parameters/xgf_cfg_spid
+-    chown system system /sys/module/mtk_fpsgo/parameters/xgf_cfg_spid
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/xgf_cfg_spid
+-    chown system system /sys/module/fbt_cpu/parameters/gcc_positive_clamp
+-    chmod 0660 /sys/module/fbt_cpu/parameters/gcc_positive_clamp
+-    chown system system /sys/module/mtk_fpsgo/parameters/gcc_positive_clamp
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/gcc_positive_clamp
+-    chown system system /sys/kernel/fpsgo/fbt/limit_cfreq
+-    chmod 0660 /sys/kernel/fpsgo/fbt/limit_cfreq
+-    chown system system /sys/kernel/fpsgo/fbt/limit_rfreq
+-    chmod 0660 /sys/kernel/fpsgo/fbt/limit_rfreq
+-    chown system system /sys/kernel/fpsgo/fbt/limit_cfreq_m
+-    chmod 0660 /sys/kernel/fpsgo/fbt/limit_cfreq_m
+-    chown system system /sys/kernel/fpsgo/fbt/limit_rfreq_m
+-    chmod 0660 /sys/kernel/fpsgo/fbt/limit_rfreq_m
+-    chown system system /sys/kernel/fpsgo/fbt/enable_ceiling
+-    chmod 0660 /sys/kernel/fpsgo/fbt/enable_ceiling
+-    chown system system /sys/kernel/fpsgo/fbt/thrm_enable
+-    chmod 0660 /sys/kernel/fpsgo/fbt/thrm_enable
+-    chown system system /sys/kernel/fpsgo/fstb/adopt_low_fps
+-    chmod 0660 /sys/kernel/fpsgo/fstb/adopt_low_fps
+-    chown system system /sys/kernel/fpsgo/fstb/set_cam_active
+-    chmod 0660 /sys/kernel/fpsgo/fstb/set_cam_active
+-    chown system system /sys/kernel/fpsgo/fstb/set_cam_active_fpsgo_off
+-    chmod 0660 /sys/kernel/fpsgo/fstb/set_cam_active_fpsgo_off
+-    chown system system /sys/module/mtk_fpsgo/parameters/xgf_ema2_enable
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/xgf_ema2_enable
+-    chown system system /sys/kernel/fpsgo/fstb/fstb_self_ctrl_fps_enable
+-    chmod 0660 /sys/kernel/fpsgo/fstb/fstb_self_ctrl_fps_enable
+-    chown system system /sys/module/mtk_fpsgo/parameters/fstb_consider_deq
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/fstb_consider_deq
+-    chown system system /sys/module/mtk_fpsgo/parameters/fstb_no_r_timer_enable
+-    chmod 0660 /sys/module/mtk_fpsgo/parameters/fstb_no_r_timer_enable
+-    chown system system /sys/kernel/fpsgo/fstb/tfps_to_powerhal_enable
+-    chmod 0660 /sys/kernel/fpsgo/fstb/tfps_to_powerhal_enable
+-    chown system system /sys/kernel/fpsgo/fstb/set_video_pid
+-    chmod 0660 /sys/kernel/fpsgo/fstb/set_video_pid
+-    chown system system /sys/kernel/fpsgo/fstb/clear_video_pid
+-    chmod 0660 /sys/kernel/fpsgo/fstb/clear_video_pid
+-    chown system system /sys/kernel/fpsgo/fstb/fstb_fps_bypass_min
+-    chmod 0660 /sys/kernel/fpsgo/fstb/fstb_fps_bypass_min
+-
+-# NET
+-    chown system system /proc/net/wlan/setCAM
+-    chmod 0664 /proc/net/wlan/setCAM
+-    chown system system /proc/net/wlan/twt_smart_sta
+-    chmod 0664 /proc/net/wlan/twt_smart_sta
+-
+-# BLKDEV
+-    chown system system /sys/block/sdc/queue/read_ahead_kb
+-    chmod 0664 /sys/block/sdc/queue/read_ahead_kb
+-    chown system system /sys/block/dm-2/queue/read_ahead_kb
+-    chmod 0664 /sys/block/dm-2/queue/read_ahead_kb
+-    chown system system /sys/block/mmcblk0/queue/read_ahead_kb
+-    chmod 0664 /sys/block/mmcblk0/queue/read_ahead_kb
+-
+-# TOUCH
+-    chown system system /sys/devices/platform/mtk-tpd2.0/change_rate
+-    chmod 0664 /sys/devices/platform/mtk-tpd2.0/change_rate
+-
+-# DISP
+-    chown system system /proc/displowpower/idletime
+-    chmod 0660 /proc/displowpower/idletime
+-    chown system system /proc/displowpower/hrt_lp
+-    chmod 0660 /proc/displowpower/hrt_lp
+-
+-# CPUIDLE
+-    chown system system /proc/cpuidle/enable
+-    chmod 0664 /proc/cpuidle/enable
+-    chown system system /proc/mcdi/state
+-    chmod 0660 /proc/mcdi/state
+-    chown system system /dev/cpu_dma_latency
+-    chmod 0660 /dev/cpu_dma_latency
+-
+-# APU
+-    chown system system /sys/kernel/apusys/mnoc_apu_qos_boost
+-    chmod 0664 /sys/kernel/apusys/mnoc_apu_qos_boost
+-
+-# CG policy
+-    chown system system /sys/kernel/thermal/sports_mode
+-    chmod 0664 /sys/kernel/thermal/sports_mode
+-
+-# G/D policy
+-    chown system system /proc/mgq/job_status
+-    chmod 0664 /proc/mgq/job_status
+-
+-
+-
+-#memory performance
+-on property:sys.sysctl.extra_free_kbytes=*
+-    setprop vendor.sys.vm.extrafreekbytes ${sys.sysctl.extra_free_kbytes}
+-
+-on property:vendor.sys.vm.swappiness=*
+-    write /proc/sys/vm/swappiness ${vendor.sys.vm.swappiness}
+-on property:vendor.sys.vm.dropcaches=*
+-    write /proc/sys/vm/drop_caches ${vendor.sys.vm.dropcaches}
+-on property:vendor.sys.vm.extrafreekbytesadj=*
+-    write /proc/sys/vm/extra_free_kbytes ${vendor.sys.vm.extrafreekbytesadj}
+-on property:vendor.sys.vm.watermarkscalefactor=*
+-    write /proc/sys/vm/watermark_scale_factor ${vendor.sys.vm.watermarkscalefactor}
+-
+-on property:vendor.sys.vm.thrashinglimit=*
+-    exec_background /system/bin/lmkd --update thrashinglimit ${vendor.sys.vm.thrashinglimit}
+-on property:vendor.sys.vm.swaplow=*
+-    exec_background /system/bin/lmkd --update swaplow ${vendor.sys.vm.swaplow}
+-on property:vendor.sys.vm.killtimeout=*
+-    exec_background /system/bin/lmkd --update killtimeout ${vendor.sys.vm.killtimeout}
+-
+diff --git a/proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc b/proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc
+deleted file mode 100644
+index f2d7ee3..0000000
+--- a/proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc
++++ /dev/null
+@@ -1,5 +0,0 @@
+-service power-hal-1-0 /vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service
+-    class hal
+-    capabilities NET_ADMIN
+-    user system
+-    group system readproc wifi media media_rw camera audio
+diff --git a/proprietary/vendor/etc/vintf/manifest/power-default.xml b/proprietary/vendor/etc/vintf/manifest/power-default.xml
+deleted file mode 100644
+index 9f56deb..0000000
+--- a/proprietary/vendor/etc/vintf/manifest/power-default.xml
++++ /dev/null
+@@ -1,7 +0,0 @@
+-<manifest version="1.0" type="device">
+-    <hal format="aidl">
+-        <name>android.hardware.power</name>
+-        <version>2</version>
+-        <fqname>IPower/default</fqname>
+-    </hal>
+-</manifest>
+-- 
+2.47.3
+

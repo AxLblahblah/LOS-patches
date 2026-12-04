@@ -1,0 +1,85 @@
+From ae6f1afbea94843ca14c2bbf85536ec5e56976e2 Mon Sep 17 00:00:00 2001
+From: axl <axl@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 09:57:07 +0000
+Subject: [PATCH 2/2] ice: Retire spinning mtkpower HAL
+
+- compatibility_matrix.xml: mtkpower optional=false -> optional=true so
+  vendor VINTF verification does not demand the removed HAL
+- manifest.xml: drop the mtkpower 1.2 declaration (nothing serves it)
+- proprietary-files.txt: stop shipping vendor.mediatek.hardware.mtkpower@1.0-service
+  and its init rcs (the busy-loop source), plus the stale power-default.xml
+  AIDL v2 VINTF fragment (the example service ships its own v5 fragment;
+  keeping both would duplicate IPower/default)
+
+Needs matching blobs-repo PR that removes the files from proprietary/
+and ice-vendor.mk.
+---
+ compatibility_matrix.xml |  2 +-
+ manifest.xml             | 15 ---------------
+ proprietary-files.txt    |  4 ----
+ 3 files changed, 1 insertion(+), 20 deletions(-)
+
+diff --git a/compatibility_matrix.xml b/compatibility_matrix.xml
+index 10fa33d..bd3e87b 100644
+--- a/compatibility_matrix.xml
++++ b/compatibility_matrix.xml
+@@ -241,7 +241,7 @@
+             <instance>default</instance>
+         </interface>
+     </hal>
+-    <hal format="hidl" optional="false">
++    <hal format="hidl" optional="true">
+         <name>vendor.mediatek.hardware.mtkpower</name>
+         <version>1.2</version>
+         <interface>
+diff --git a/manifest.xml b/manifest.xml
+index bf8db6e..da9f169 100644
+--- a/manifest.xml
++++ b/manifest.xml
+@@ -332,21 +332,6 @@
+         </interface>
+         <fqname>@1.6::IMms/default</fqname>
+     </hal>
+-    <hal format="hidl">
+-        <name>vendor.mediatek.hardware.mtkpower</name>
+-        <transport>hwbinder</transport>
+-        <version>1.2</version>
+-        <interface>
+-            <name>IMtkPerf</name>
+-            <instance>default</instance>
+-        </interface>
+-        <interface>
+-            <name>IMtkPower</name>
+-            <instance>default</instance>
+-        </interface>
+-        <fqname>@1.2::IMtkPerf/default</fqname>
+-        <fqname>@1.2::IMtkPower/default</fqname>
+-    </hal>
+     <hal format="hidl">
+         <name>vendor.mediatek.hardware.mtkradioex</name>
+         <transport>hwbinder</transport>
+diff --git a/proprietary-files.txt b/proprietary-files.txt
+index af631f0..952be7d 100644
+--- a/proprietary-files.txt
++++ b/proprietary-files.txt
+@@ -563,9 +563,6 @@ vendor/lib/wechat.beanpod.so
+ system_ext/lib/vendor.mediatek.hardware.mtkpower@1.0.so
+ system_ext/lib/vendor.mediatek.hardware.mtkpower@1.1.so
+ system_ext/lib/vendor.mediatek.hardware.mtkpower@1.2.so
+-vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service
+-vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc
+-vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc
+ vendor/lib/hw/vendor.mediatek.hardware.mtkpower@1.2-impl.so
+ vendor/lib/libpower_timer.so
+ vendor/lib/vendor.mediatek.hardware.mtkpower@1.0.so
+@@ -1118,7 +1115,6 @@ vendor/etc/permissions/android.hardware.microphone.xml
+ vendor/etc/permissions/android.software.opengles.deqp.level.xml
+ vendor/etc/permissions/com.fingerprints.extension.xml \
+ vendor/etc/vintf/manifest/gnss@2.1-service.xml
+-vendor/etc/vintf/manifest/power-default.xml
+ vendor/lib/android.hidl.memory.block@1.0.so
+ lib/libccci_util_sys.so
+ lib/libem_support_jni.so
+-- 
+2.47.3
+
