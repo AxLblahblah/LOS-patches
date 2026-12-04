@@ -1,0 +1,70 @@
+From eaeb422a0be7150cb0514c53549567fba3da2628 Mon Sep 17 00:00:00 2001
+From: axl <axl@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 17:29:44 +0000
+Subject: [PATCH] ice: Switch power HAL to the mtkpower 1.2 no-op stub
+
+Replace vendor.mediatek.hardware.mtkpower@1.0-service with the LineageOS
+no-op stub (vendor.mediatek.hardware.mtkpower@1.2-service.stub, source in
+hardware/mediatek hidl/mtkpower/1.2/default) - same approach as blossom.
+
+Rationale: the 1.0 service's libpowerhal.so busy-spins one core forever on
+LineageOS (waitRsploop worker waiting on MIUI's powerd IPC peer; abstract
+server socket @com.mediatek.powerhald has no clients here). The stub keeps
+IMtkPower/IMtkPerf registered (compatibility_matrix stays satisfied) while
+returning immediately for every call.
+
+- device.mk: add the stub
+- proprietary-files.txt: drop the 1.0 service binary and its init rcs
+- sepolicy: label the stub mtk_hal_power_exec (the domain the old service
+  used, proven able to serve the mtkpower HAL on this platform)
+
+No compatibility_matrix or manifest changes needed; no libpowerhal runs.
+Companion blobs-repo PR removes the dropped blobs.
+---
+ device.mk                     | 3 ++-
+ proprietary-files.txt         | 3 ---
+ sepolicy/vendor/file_contexts | 3 +++
+ 3 files changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/device.mk b/device.mk
+index 81167ac..437cee3 100644
+--- a/device.mk
++++ b/device.mk
+@@ -368,7 +368,8 @@ PRODUCT_PACKAGES += \
+ PRODUCT_PACKAGES += \
+     vendor.mediatek.hardware.mtkpower@1.0 \
+     vendor.mediatek.hardware.mtkpower@1.1 \
+-    vendor.mediatek.hardware.mtkpower@1.2
++    vendor.mediatek.hardware.mtkpower@1.2 \
++    vendor.mediatek.hardware.mtkpower@1.2-service.stub
+ 
+ # Radio
+ PRODUCT_PACKAGES += \
+diff --git a/proprietary-files.txt b/proprietary-files.txt
+index af631f0..9b1dc30 100644
+--- a/proprietary-files.txt
++++ b/proprietary-files.txt
+@@ -563,9 +563,6 @@ vendor/lib/wechat.beanpod.so
+ system_ext/lib/vendor.mediatek.hardware.mtkpower@1.0.so
+ system_ext/lib/vendor.mediatek.hardware.mtkpower@1.1.so
+ system_ext/lib/vendor.mediatek.hardware.mtkpower@1.2.so
+-vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service
+-vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc
+-vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc
+ vendor/lib/hw/vendor.mediatek.hardware.mtkpower@1.2-impl.so
+ vendor/lib/libpower_timer.so
+ vendor/lib/vendor.mediatek.hardware.mtkpower@1.0.so
+diff --git a/sepolicy/vendor/file_contexts b/sepolicy/vendor/file_contexts
+index 42ab146..2798f1a 100644
+--- a/sepolicy/vendor/file_contexts
++++ b/sepolicy/vendor/file_contexts
+@@ -2,3 +2,6 @@
+ /data/per_boot(/.*)? u:object_r:per_boot_file:s0
+ 
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.bluetooth-service\.mediatek u:object_r:mtk_hal_bluetooth_exec:s0
++
++# mtkpower 1.2 no-op stub (replaces spinning mtkpower@1.0-service)
++/(vendor|system/vendor)/bin/hw/vendor\.mediatek\.hardware\.mtkpower@1\.2-service\.stub u:object_r:mtk_hal_power_exec:s0
+-- 
+2.47.3
+

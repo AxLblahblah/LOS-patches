@@ -1,1 +1,0 @@
-ice: Drop spinning mtkpower HAL blobs and stale AIDL v2 power VINTF fragment

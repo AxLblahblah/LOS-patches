@@ -1,0 +1,1 @@
+ice: Switch power HAL to the mtkpower 1.2 no-op stub

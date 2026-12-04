@@ -1,28 +1,41 @@
-From 8df1afa25bcd3c8df56ea6b52957495d8c9c453a Mon Sep 17 00:00:00 2001
+From 0c811d4cc0017d3cb33502db9a38d9e9368c05cb Mon Sep 17 00:00:00 2001
 From: axl <axl@users.noreply.github.com>
-Date: Fri, 4 Dec 2026 09:57:16 +0000
-Subject: [PATCH] ice: Drop spinning mtkpower HAL blobs and stale AIDL v2 power
- VINTF fragment
+Date: Fri, 4 Dec 2026 17:31:14 +0000
+Subject: [PATCH] ice: Drop the spinning mtkpower 1.0 HAL blobs
 
-Companion to the android_device_xiaomi_ice PR (vibe/aidl-power-hal-2e378a):
-- remove vendor.mediatek.hardware.mtkpower@1.0-service + init rcs
-  (libpowerhal waitRsploop busy-spin, orphaned MIUI powerd IPC server)
-- remove stale vendor/etc/vintf/manifest/power-default.xml (AIDL v2);
-  android.hardware.power-service.example ships its own v5 fragment
+The prebuilt vendor.mediatek.hardware.mtkpower@1.0-service busy-spins
+~96% of one core forever (waitRsploop in libpowerhal.so polling the
+@com.mediatek.powerhald abstract socket that has no clients on
+LineageOS). Killing it hard-freezes the system because framework
+binder clients block on the interface, and compatibility_matrix.xml
+declares mtkpower optional="false", so it cannot simply go away.
+
+Replace it with the mtkpower 1.2 no-op stub already present in the
+hardware/mediatek tree (vendor.mediatek.hardware.mtkpower@1.2-service.stub),
+added in the companion device-tree change. The stub registers the same
+IMtkPower/IMtkPerf interfaces as no-ops (so the VINTF matrix, manifest
+and power-default.xml fragment stay untouched) and forwards
+MTKPOWER_HINT_AUDIO_POWER to the AIDL power HAL when present.
+
+Dropped here:
+- vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service
+- vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc
+- vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc
+
+The mtkpower interface libraries (@1.0/@1.1/@1.2.so, 1.2-impl) and the
+AIDL power-default.xml manifest fragment are kept.
 ---
  ice-vendor.mk                                 |   4 -
  ...dor.mediatek.hardware.mtkpower@1.0-service | Bin 12664 -> 0 bytes
  ...dor.mediatek.hardware.mtkpower@1.0-init.rc | 729 ------------------
  ....mediatek.hardware.mtkpower@1.0-service.rc |   5 -
- .../etc/vintf/manifest/power-default.xml      |   7 -
- 5 files changed, 745 deletions(-)
+ 4 files changed, 738 deletions(-)
  delete mode 100755 proprietary/vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service
  delete mode 100644 proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc
  delete mode 100644 proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc
- delete mode 100644 proprietary/vendor/etc/vintf/manifest/power-default.xml
 
 diff --git a/ice-vendor.mk b/ice-vendor.mk
-index f687dab..e77d06f 100644
+index f687dab..f1f1c47 100644
 --- a/ice-vendor.mk
 +++ b/ice-vendor.mk
 @@ -161,7 +161,6 @@ PRODUCT_COPY_FILES += \
@@ -33,23 +46,16 @@ index f687dab..e77d06f 100644
      vendor/xiaomi/ice/proprietary/vendor/bin/hw/vendor.mediatek.hardware.nvram@1.1-service-lazy:$(TARGET_COPY_OUT_VENDOR)/bin/hw/vendor.mediatek.hardware.nvram@1.1-service-lazy \
      vendor/xiaomi/ice/proprietary/vendor/bin/hw/vendor.mediatek.hardware.pq@2.2-service:$(TARGET_COPY_OUT_VENDOR)/bin/hw/vendor.mediatek.hardware.pq@2.2-service \
      vendor/xiaomi/ice/proprietary/vendor/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service:$(TARGET_COPY_OUT_VENDOR)/bin/hw/vendor.silead.hardware.fingerprintext@1.0-service \
-@@ -427,8 +426,6 @@ PRODUCT_COPY_FILES += \
+@@ -427,9 +426,6 @@ PRODUCT_COPY_FILES += \
      vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.keymaster_attestation@1.1-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.keymaster_attestation@1.1-service.rc \
      vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.mmagent@1.1-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.mmagent@1.1-service.rc \
      vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.mms@1.6-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.mms@1.6-service.rc \
 -    vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc \
 -    vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc \
-     vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.nvram@1.1-sevice-lazy.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.nvram@1.1-sevice-lazy.rc \
+-    vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.nvram@1.1-sevice-lazy.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.nvram@1.1-sevice-lazy.rc \
      vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.mediatek.hardware.pq@2.2-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.mediatek.hardware.pq@2.2-service.rc \
      vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.silead.hardware.fingerprintext@1.0-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.silead.hardware.fingerprintext@1.0-service.rc \
-@@ -1030,7 +1027,6 @@ PRODUCT_PACKAGES += \
-     manifest_hwcomposer.xml \
-     manifest_media_c2_V1_1_default.xml \
-     manifest_vendor.xiaomi.hardware.mtdservice.xml \
--    power-default.xml \
-     vendor.xiaomi.hardware.misys@1.0.xml \
-     vendor.xiaomi.hardware.misys@2.0.xml \
-     vendor.xiaomi.hardware.misys@3.0.xml \
+     vendor/xiaomi/ice/proprietary/vendor/etc/init/vendor.xiaomi.hardware.misys@1.0-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.xiaomi.hardware.misys@1.0-service.rc \
 diff --git a/proprietary/vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service b/proprietary/vendor/bin/hw/vendor.mediatek.hardware.mtkpower@1.0-service
 deleted file mode 100755
 index 2fe26be6ecd5641900bf233dc7fc4105c4e4f612..0000000000000000000000000000000000000000
@@ -929,19 +935,6 @@ index f2d7ee3..0000000
 -    capabilities NET_ADMIN
 -    user system
 -    group system readproc wifi media media_rw camera audio
-diff --git a/proprietary/vendor/etc/vintf/manifest/power-default.xml b/proprietary/vendor/etc/vintf/manifest/power-default.xml
-deleted file mode 100644
-index 9f56deb..0000000
---- a/proprietary/vendor/etc/vintf/manifest/power-default.xml
-+++ /dev/null
-@@ -1,7 +0,0 @@
--<manifest version="1.0" type="device">
--    <hal format="aidl">
--        <name>android.hardware.power</name>
--        <version>2</version>
--        <fqname>IPower/default</fqname>
--    </hal>
--</manifest>
 -- 
 2.47.3
 

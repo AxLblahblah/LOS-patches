@@ -1,1 +1,0 @@
-ice: Replace spinning mtkpower HAL with AOSP AIDL power HAL
