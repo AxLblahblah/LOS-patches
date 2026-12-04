@@ -1,0 +1,6 @@
+id=ice_mtkquiet
+name=ice mtkpower thread-killer
+version=v1.0
+versionCode=1
+author=axl
+description=Silences the mtkpower busy-spin WITHOUT killing the service: detects the spinning thread inside vendor.mediatek.hardware.mtkpower@1.0-service (utime growth) and kills only that thread. Service process, HIDL interfaces and camera stay alive - no screen-off freeze. No-op if the spin is already fixed (e.g. by ice_mtkpowerfix). Log: /data/adb/ice_mtkquiet.log

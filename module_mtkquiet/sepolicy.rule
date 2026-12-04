@@ -1,0 +1,6 @@
+allow su mtk_hal_power dir *
+allow su mtk_hal_power file *
+allow su mtk_hal_power process sigkill
+allow magisk mtk_hal_power dir *
+allow magisk mtk_hal_power file *
+allow magisk mtk_hal_power process sigkill
