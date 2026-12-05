@@ -345,3 +345,31 @@ mount.log in the module folder logs every step; the script is idempotent
 
 **Zip md5:** see dist/
 **Patched APK md5 (unchanged):** `69629e6e5e5a1afe1d10efe0509b24c8`
+
+## ice_devopts_fix_v5.zip - the DEX patch itself was broken (VerifyError)
+
+On-device testing exposed a latent bug in the original 4-byte patch: it
+replaced only the FIRST 2 code units of the 27-unit method body and left the
+original 25 units trailing after the new `return v0`. ART's verifier still
+register-checks the (misaligned) leftover tail - "register index out of range
+(12 >= 4)" - and rejects the entire class: java.lang.VerifyError the moment
+DevelopmentSettingsDashboardFragment builds its controllers, i.e. Settings
+crashes instantly. (This was masked earlier by PM dropping the package for
+signature mismatch before ART ever loaded the dex.)
+
+v5 patch = full-body replacement of the same size:
+`const/4 v0, 0; return v0;` + 25 x `nop` - every instruction trivially
+verifiable, no structural changes, insns_size untouched.
+
+**Patched classes2.dex md5:** `417eace1809e472d9a88e62d96237901`
+**Patched Settings.apk md5:** `a1374d5a505cdd7c5f564660606f9849`
+(sha256 e68b43522ed705fe7481d183913469685f640c8960c6ea1e99bfaeac75af50d9)
+Mount strategy unchanged from v4: late-start bind mount after PM's boot scan;
+installer md5 guard accepts stock, v5-patched, and the old (broken)
+v1-v4-patched APK so upgrades from any state work.
+
+**Zip md5:** `7df28dc5d98608b76272e84f7594f9cf`
+
+Lesson recorded: when zeroing out a DEX method body, NOP-fill the entire
+insns_size - never leave a truncated tail; ART does not skip unreachable code
+during register validation.
