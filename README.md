@@ -145,3 +145,45 @@ box. Self-built microG APKs will NOT spoof (different signing key by design).
   `dist/ice_fpvhal_fix_v2b.zip` (identical bytes, new filename) for cases
   where the device/downloader keeps serving a stale cached copy of the
   `v2.zip` URL. Verify the zip md5 (`c37f4113…`) before flashing.
+
+---
+
+## 2026-12-05 update — `ice_devopts_fix_v1.zip` (Developer options black-screen fix)
+
+**Symptom:** opening Settings → Developer options shows a black screen, then
+"Settings isn't responding" and the process is killed. Reproduced 4×, all
+identical ANRs (`am_anr`, `Input dispatching timed out ... SubSettings`,
+`FocusEvent(hasFocus=false)`), crash buffer empty (it's an ANR, not a crash).
+
+**Root cause (proven from ANR traces):** while building the Developer options
+page, `EnableVerboseVendorLoggingPreferenceController.isAvailable()` calls
+`IDumpstateDevice.V1_1.getService()` **on the main thread**. The vendor
+manifest declares `android.hardware.dumpstate@1.1`, but the HAL binary never
+runs on this build, so hwservicemanager makes the caller wait for a service
+that never registers → Settings main thread blocked forever → ANR.
+
+- The AIDL fallback (`ServiceManager.waitForDeclaredService`) is safe: returns
+  null instantly for undeclared services — only the HIDL path hangs.
+- Same code path also explains the `getAssistContextExtras failed: timeout`
+  lines (same wedged main thread).
+
+**Fix (4-byte DEX patch, classes2.dex of Settings.apk):**
+`EnableVerboseVendorLoggingPreferenceController.isIDumpstateDeviceV1_1ServiceAvailable()`
+(code item 0x2218c8) body replaced with `const/4 v0,0; return v0` → returns
+false without ever calling `getService`. Controller reports unavailable →
+"Verbose vendor logging" toggle hidden (it never worked here anyway),
+Developer options page builds instantly.
+
+**Module:** id `ice_devopts_fix`, installer auto-detects the Settings.apk
+location via `pm path com.android.settings` and md5-guards against both the
+stock APK (`79d3aa60…`) and the patched one (`69629e6e…`, upgrade-safe).
+Invalid v1 JAR signature files were dropped from the rebuilt APK;
+`resources.arsc` kept uncompressed and 4-byte aligned.
+
+**Stock Settings.apk md5:** `79d3aa60019db9f1fd589a385d04a46f`
+**Patched Settings.apk md5:** `69629e6e5e5a1afe1d10efe0509b24c8`
+**Zip md5:** `7c24d53a9641ef5c698385e77d80bb50`
+
+**Note for Jag:** the device tree should either ship the
+`android.hardware.dumpstate@1.1` service binary or drop it from the vendor
+manifest — that's the upstream fix; this module is the user-side workaround.
