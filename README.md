@@ -187,3 +187,36 @@ Invalid v1 JAR signature files were dropped from the rebuilt APK;
 **Note for Jag:** the device tree should either ship the
 `android.hardware.dumpstate@1.1` service binary or drop it from the vendor
 manifest — that's the upstream fix; this module is the user-side workaround.
+
+
+## Bug #2 diagnosed (2026-12-05) - spontaneous watchdog reboots with Void Launcher Next
+
+**Symptom:** after using the phone "for a bit" with Void Launcher Next
+(`com.anonlab.voidlauncher.next`) - especially around screen off/on - the phone
+hard-freezes and reboots on its own. `ro.boot.bootreason=[Watchdog]`
+(spontaneous; a `reboot_longkey` capture was ruled out as a manual force-reboot).
+
+**Evidence (live dmesg -w + logcat -b all streamed to PC during reproduction -
+phone-side recorders die silently, PC-side files survive the reset):**
+
+- Kernel: PVR_K:(Error): 5683-<tid>: BridgedDispatchKM: returning (err = 312)
+  at hundreds/sec from 1.raster / 1.io / RenderThread of the launcher UAPP -
+  every GPU buffer reserve/map/unmap is rejected.
+- Userspace: IMGSRV ... BridgeDevmemInt{Reserve,Map,Unreserve}Range2 ... errno 22
+  from the same PID + GED: ged_boost_gpu_freq, level 100 repeatedly (GPU pinned
+  at max opp while doing nothing useful).
+- End of the kernel stream is silent - no soft-lockup/panic print, and
+  console-ramoops is absent / pmsg-ramoops was 144 bytes -> bus/interconnect-level
+  lockup, then hardware watchdog reset.
+- MTK wlan chatter in the capture is normal periodic stats, not the cause.
+
+**Root cause:** vendor PowerVR SGX kernel driver (MT6761, 4.19 tree) rejecting
+all buffer mappings from the launcher's GPU context; the client-side retry storm
++ forced max-opp boost wedges the SoC. Not fixable from userspace.
+
+**Interim mitigations:** disable blur/effects in Void Launcher Next, or use a
+different launcher. LocalSend is a bystander (was merely in recents).
+
+**Upstream note for Jag:** added as section 5 (dumpstate HAL) + section 6 (PVR
+wedge) in `pr-drafts/message2-jagatg.md`. No user-side module for this one - it's
+a kernel driver bug; the workaround is behavioral.

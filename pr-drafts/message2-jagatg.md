@@ -50,7 +50,65 @@ This kills a 24/7 binder+handler wake every second (idle drain + log spam) on an
 
 ## 4. Known-cosmetic (no action needed, just confirming they're upstream noise)
 
-- `IMGSRV/PVRSRVBridgeCall ... errno 22` spam from surfaceflinger/launcher — PowerVR bridge calls the userspace driver doesn't implement; GPU itself works fine.
+- `IMGSRV/PVRSRVBridgeCall ... errno 22` spam from surfaceflinger/launcher — PowerVR bridge calls the userspace driver doesn't implement; **normally** harmless, but see §6 — from Void Launcher Next's context these same calls all start *failing* and the retry storm ends in a watchdog reset.
 - `android.system.suspend-service: Error opening kernel wakelock stats for: wakeup115/116` + avc `system_suspend → sysfs_batteryinfo` — PMIC charger wakeup dirs lack an SELinux label; only loses wakelock accounting there.
+
+## 5. dumpstate@1.1 declared in vendor manifest but the HAL never runs
+
+Settings → Developer options hard-hangs (ANR → black screen → process kill) on
+this build. Proven from the ANR traces:
+`EnableVerboseVendorLoggingPreferenceController.isAvailable()` calls
+`IDumpstateDevice.V1_1.getService()` on the **main thread** while building the
+page; the vendor manifest declares `android.hardware.dumpstate@1.1`, but no
+dumpstate HAL binary ever registers, so hwservicemanager blocks the caller
+forever (the AIDL fallback would return null instantly — only the HIDL path
+hangs).
+
+User-side workaround shipped as `ice_devopts_fix_v1.zip` (4-byte DEX patch:
+`isIDumpstateDeviceV1_1ServiceAvailable()` returns false). Tree-side fix is
+one of:
+
+- ship the `android.hardware.dumpstate@1.1` service binary + rc, **or**
+- strip `android.hardware.dumpstate` from the vendor VINTF manifest (nothing
+  on ice implements it), **or**
+- check if `lshal` even lists it — `ls /vendor/bin/hw/ | grep -i dumpstate`
+  came back empty here.
+
+## 6. PowerVR (SGX) driver wedge → spontaneous watchdog reboots (reproducible)
+
+This one is nasty: after a few minutes of use with **Void Launcher Next**
+(`com.anonlab.voidlauncher.next`), the phone hard-freezes and then the
+hardware watchdog resets it. `ro.boot.bootreason=[Watchdog]`, spontaneous
+(no key press). Not memory pressure, not lmkd — kernel-level.
+
+Captured with a live `dmesg -w` stream during reproduction (PC-side file
+survives the reset):
+
+```
+[  268.379813] -(1)[5716:1.raster]PVR_K:(Error): 5683-5716: BridgedDispatchKM: returning (err = 312) [1389]
+[  268.400910] -(0)[5717:1.io]PVR_K:(Error): 5683-5717: BridgedDispatchKM: Dispatch table entry=28, boundary = 64, (bridge module 6, function 44) [1218]
+... hundreds/sec from 1.raster / 1.io / RenderThread of the launcher UAPP ...
+[  269.032016] (1)[1757:main_thread][wlan][1757]kalSetPerfReport: ... (wlan is just a bystander doing stats)
+```
+
+And the userspace side, same process:
+
+```
+E IMGSRV (5683): BridgeDevmemIntReserveRange2 / MapPMR2 / UnreserveRange2: BridgeCall failed, errno 22
+I GED    (5683): ged_boost_gpu_freq, level 100 ...   (repeatedly — GPU pinned at max opp)
+```
+
+Failure model: every GPU buffer map/unmap from the launcher's context is
+rejected (errno 22 / err 312), the client retries in a 4-thread storm,
+GED pumps the GPU to max frequency, and eventually the SoC locks up at
+bus/interconnect level — the kernel dies **silently** (no console-ramoops,
+no soft-lockup print, empty pmsg) and the watchdog resets it. The
+per-frame alloc/free churn (blur/animations) is the likely trigger.
+
+Ask: anything we can tune tree-side — SGX kernel driver version on the
+4.19 tree, PVR trace/FBC options, `ged` boost clamp? I've told the user to
+test blur-off + an alternate launcher; but the underlying
+`BridgedDispatchKM err=312` rejection of one UAPP's mappings is the real
+bug. Happy to capture more (kmsg stream + pmsg-ramoops) on request.
 
 Thanks again for keeping ice alive — happy to test any build, and everything I patch lives at https://github.com/AxLblahblah/LOS-patches.
