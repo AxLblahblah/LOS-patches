@@ -133,3 +133,6 @@ box. Self-built microG APKs will NOT spoof (different signing key by design).
   release-key signatures, only the hardcoded microG fake (Google) signature.
 - Same module id (`ice_fpvhal_fix`) → flash v2 straight over v1, no cleanup.
   Patched jar md5 after mount: `f381ea27…`.
+- **v2 installer fix (versionCode 3):** the md5 guard read the magic-mounted
+  path, which is the *v1-patched* jar while upgrading — flash aborted although
+  the phone was fine. Guard now accepts original, v1-patched and v2 jars.
