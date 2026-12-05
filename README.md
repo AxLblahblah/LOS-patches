@@ -50,3 +50,24 @@ free                                    # expect Swap ~937 MB
   misencoded and never took effect; v2 is decode-back-verified: loop-head BL to
   a 10 ms `usleep` thunk in a code cave). If it works: service at ~0% CPU,
   fully alive, no STOP workflow, no mtkpulse — best battery + full boosts.
+
+---
+
+## 2026-12-05 update — logcat triage + message #2 for Jagatg
+
+- **`pr-drafts/message2-jagatg.md`** — follow-up maintainer message. Biggest item:
+  the **infinite 1 Hz retry for `android.hardware.biometrics.fingerprint.virtualhal.IVirtualHal/virtual`**
+  on a fingerprint-less device. Root cause traced to AOSP
+  `FingerprintService.getDeclaredInstances()` force-appending the `"virtual"`
+  instance (frameworks/base, `services/core/.../fingerprint/FingerprintService.java`):
+  `FingerprintSensorConfigurations.getIFingerprint()` then does
+  `ServiceManager.waitForService(...IVirtualHal/virtual)` every second, and the
+  resulting `ctl.interface_start` write is rejected by init
+  (`PROP_ERROR_HANDLE_CONTROL_MESSAGE 0x20`) because ice ships no
+  `fingerprint-virtual` service. Fix = one-line guard (`hasSystemFeature(FEATURE_FINGERPRINT)`).
+- Triage result: nothing else dangerous. `IMGSRV/PVRSRVBridgeCall errno 22` spam
+  = PowerVR bridge noise (GPU works — GED boost lines present). `AALLightSensor
+  FAIL -1` = no ambient light sensor on ice, harmless. `system_suspend`
+  `wakeup115/116` avc denials = missing sysfs label on PMIC charger wakeup dirs,
+  cosmetic. Keyguard/microgatekeeper/RPMB/keystore2 all healthy; no crash loops,
+  no `CANNOT LINK`.
