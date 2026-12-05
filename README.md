@@ -264,7 +264,7 @@ Trigger: 60 kernel-side storm lines from one user-app client PID within 2 s
 runs at hundreds/sec, so this trips in well under a second). Action identical
 to v1: force-stop + kill the app, notification, guard.log entry, 90 s cooldown.
 
-**Zip md5:** `ee44c74d1aa8939b5d62c0be9744d690`
+**Zip md5:** `5008806935e07ae6700e7193d858f90d`
 
 If v2 also misses a wedge, guard.log vs. boot time tells us the lockup follows
 the storm's first line by less than the read-loop latency - at which point the
