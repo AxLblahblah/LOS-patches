@@ -270,3 +270,28 @@ If v2 also misses a wedge, guard.log vs. boot time tells us the lockup follows
 the storm's first line by less than the read-loop latency - at which point the
 only remaining userspace option is a pre-emptive approach (e.g. watching GED
 boost state) and the real fix is definitively Jag's kernel.
+
+## ice_devopts_fix_v2.zip - the v1 module was silently never mounted
+
+v1 flashed correctly (module dir populated, no disable flags, installer ran)
+but the running system kept serving the stock APK (md5 check at the pm path
+returned 79d3aa60...) and Magisk's boot log showed ice_devopts_fix completely
+absent from both the "loading module files" and service-script phases - silent
+skip, no error.
+
+Cause: ice is system-as-root and /system_ext is a **symlink** to
+/system/system_ext. Magisk magic-mount mirrors real paths under the module's
+system/ tree; a top-level system_ext/ directory matches no real mount point on
+this layout and is walked past without a word. (ice_fpvhal_fix works because
+services.jar lives at /system/framework - the always-supported case.)
+
+v2 fix: symlink-aware customize.sh - if /system_ext (or the path's first
+component) is a symlink, the APK is installed at
+system/system_ext/priv-app/Settings/Settings.apk inside the module, i.e. the
+real path through the link. Same patched APK, same dual-md5 guard.
+
+**Zip md5:** `8100a147f5d0c42d35f2667b729463a2`
+**Patched APK md5 (unchanged):** `69629e6e5e5a1afe1d10efe0509b24c8`
+
+Post-flash verification: `md5sum /system_ext/priv-app/Settings/Settings.apk`
+must read 69629e6e... (the symlink resolves through the mount).
