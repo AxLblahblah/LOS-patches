@@ -94,3 +94,25 @@ free                                    # expect Swap ~937 MB
   other build; rollback = disable module in Kitsune + reboot.
 - After flash, expect `Before/After:getDeclaredInstances … a.length=0` in
   logcat and zero `Waited one second for … IVirtualHal/virtual` lines.
+
+---
+
+## 2026-12-05 update — microG signature spoofing: already built in ✅
+
+Verified in the same `services.jar` (classes2.dex):
+
+- `Lcom/android/server/pm/ComputerEngine;.generateFakeSignature(AndroidPackage)`
+  exists (the microG Project's signature-spoofing patch) and is called from
+  `ComputerEngine.generatePackageInfo(...)` — the exact point where apps are
+  handed their `PackageInfo` signatures.
+- `isMicrogSigned(...)` gates it: build must be debuggable (unofficial LOS
+  builds are userdebug ✓), the package must be `com.google.android.gms`
+  (GmsCore) or `com.android.vending` (Fake Store), and the APK must be signed
+  with the **official microG release key** (`MICROG_REAL_SIGNATURE` exact
+  match). The spoofed signature comes from the app's `fake-signature` manifest
+  meta-data and is rejected if it equals the microG self-spoof constant.
+
+**Conclusion: no framework patch or extra module is needed for microG.**
+Install official microG builds (GmsCore + Fake Store, e.g. via the microG
+companion app / F-Droid microG repo) and signature spoofing works out of the
+box. Self-built microG APKs will NOT spoof (different signing key by design).
