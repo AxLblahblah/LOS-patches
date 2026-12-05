@@ -116,3 +116,20 @@ Verified in the same `services.jar` (classes2.dex):
 Install official microG builds (GmsCore + Fake Store, e.g. via the microG
 companion app / F-Droid microG repo) and signature spoofing works out of the
 box. Self-built microG APKs will NOT spoof (different signing key by design).
+
+---
+
+## 2026-12-05 update — `ice_fpvhal_fix_v2.zip` (+ microG spoofing for user builds)
+
+- v1 **confirmed working on-device**: 0× `Waited one second for … IVirtualHal/virtual`
+  after flash, patched jar mounted (md5 `8ae91ce3…`).
+- ROM is a **`user` build** (`ro.build.type=user`), so LineageOS's built-in
+  microG signature spoofing was compiled out: `ComputerEngine.isMicrogSigned()`
+  → native `isDebuggable()` → `#ifdef ANDROID_DEBUGGABLE` → false.
+- **v2 adds a second 4-byte patch** (classes2.dex,
+  `ComputerEngine.isMicrogSigned` pc 5: `if-nez v0,->8` → `goto/16 ->8`) that
+  ignores the build-type gate. All other runtime gates still apply: only
+  `com.google.android.gms` / `com.android.vending`, only official microG
+  release-key signatures, only the hardcoded microG fake (Google) signature.
+- Same module id (`ice_fpvhal_fix`) → flash v2 straight over v1, no cleanup.
+  Patched jar md5 after mount: `f381ea27…`.
