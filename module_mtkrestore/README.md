@@ -81,3 +81,24 @@ Log: `/data/adb/ice_mtkrestore.log`.
 30e5fd6f6cfad98544a5362807408975  system/vendor/lib/libpowerhal.so   (patched)
 72c1513ae4ec1f088fbde1b816fb384e  system/vendor/lib/android.hardware.power-service-mediatek.so
 ```
+
+---
+
+## v1.1 changelog
+
+- **FIXED**: sepolicy syntax — Kitsune's `magiskpolicy` rejects `type:class` colon
+  syntax; all rules must be space-separated (`allow su target class perms`).
+  v1.0 therefore ran the service in `u:r:magisk:s0` instead of `mtk_hal_power`.
+- **FIXED**: removed `ctl_vendor_prop` rule (type doesn't exist on this build).
+- **ADDED**: continuous spin-thread taming (mtkpulse-proven: `renice 19` +
+  `taskset cpu3` on the hottest thread, re-checked every 30 s). This caps CPU
+  even if the libpowerhal 10ms-usleep patch underperforms. Tunable via
+  `/data/adb/ice_mtkrestore.conf` → `TAME=0` disables.
+- **ADDED**: diagnostics in the log — md5 of the *mounted* libpowerhal (compare
+  against `30e5fd6f…`) and a per-thread CPU snapshot of the service.
+
+### v1.0 field report
+- ✅ Service restored, stub stopped, ALL interfaces registered
+  (IMtkPower/IMtkPerf @1.0/1.1/1.2 → restored pid)
+- ❌ All `allow` rules bounced (syntax) → domain stayed `magisk`
+- ❌ CPU still 96.8% → lib patch effectiveness unconfirmed; taming added as fix

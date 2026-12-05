@@ -1,5 +1,5 @@
 SKIPUNZIP=0
-ui_print "- ice mtkrestore v1.0 (restore the REAL mtkpower 1.0 HAL)"
+ui_print "- ice mtkrestore v1.1 (restore the REAL mtkpower 1.0 HAL)"
 ui_print "- Restores the power-boost engine Jag's stub build removed:"
 ui_print "-   original 1.0-service binary + glue lib + 3 power XML tables"
 ui_print "-   + PATCHED libpowerhal.so (10ms usleep in _waitRsploop ->"
