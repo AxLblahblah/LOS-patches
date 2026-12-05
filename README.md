@@ -319,3 +319,29 @@ reboot.
 Verify after flash + reboot:
 `su -c 'cat /data/adb/modules/ice_devopts_fix/mount.log'` -> "bind-mount OK",
 `md5sum /system_ext/priv-app/Settings/Settings.apk` -> 69629e6e...
+
+## ice_devopts_fix_v4.zip - mount AFTER the PackageManager scan (v3 lesson)
+
+v3 (post-fs-data bind mount) mounted the patched APK before PM's boot scan.
+On a user build, PM signature-checks system apps against the factory cert
+record in /data/system/packages.xml; a mismatched on-disk priv-app gets the
+whole package dropped - com.android.settings vanished from `pm list packages`
+(`am start` -> "Activity class does not exist"). system_server stayed healthy;
+only the app was gone.
+
+v4 keeps the identical patched APK but delays the mount to Magisk's
+late-start service stage:
+
+1. boot -> PM scans the stock APK -> package intact,
+2. `sys.boot_completed` + 10 s settle -> service.sh bind-mounts the patched
+   APK over /system_ext/priv-app/Settings/Settings.apk,
+3. Settings processes spawned after that execute the patched dex (ART
+   checksum-compares against the old odex, falls back to the new dex - same
+   mechanism that made the services.jar patch work).
+
+Every boot repeats the cycle, so PM never sees anything but stock.
+mount.log in the module folder logs every step; the script is idempotent
+(skips if target already patched, aborts on unknown md5).
+
+**Zip md5:** see dist/
+**Patched APK md5 (unchanged):** `69629e6e5e5a1afe1d10efe0509b24c8`
