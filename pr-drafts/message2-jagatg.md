@@ -34,13 +34,14 @@ This kills a 24/7 binder+handler wake every second (idle drain + log spam) on an
 - The stub removed the spin but also the real boost path (`libpowerhalwrap` → `IMtkPower/IMtkPerf` → `/proc/perfmgr/boost_ctrl/*`); UI got less smooth. If you ever ship a stub build again, please also ship `libpowerhal.so` + `power_app_cfg.xml`/`powercontable.xml`/`powerscntbl.xml` so the real engine can be layered back (my `ice_mtkrestore` module does it, but tree-side is cleaner). Also, the next build removed more than just mtkpower and was noticeably less stable — worth a look at what else got dropped in that sweep.
 - Alternatively a real AIDL power HAL on libperfmgr would be the modern fix.
 
-## 3. Small stuff
+## 3. Small stuff (blob/service cleanup)
 
 - `AALLightSensor: get DefaultSensor FAIL! -1` every ~1 s — ice has no ambient light sensor; AAL (`vendor.mediatek.hardware...` aal service, pid 895) polls forever. Harmless, noisy. Consider not starting AAL on ice, or a `persist` gate.
 - `MtkTelephonyAssist.apk` (A12 prebuilt) still ships and crashed `com.android.phone` until I `pm disable-user`'d `com.mediatek.telephony` — please drop it.
 - `vtservice`/`vtservice_hidl` are dead weight on this build (fail to start, no clients) — dropping them fixed a boot-time crash loop for me.
 - `android.hardware.drm@1.0.so` is missing from the blob set (Widevine clear-level CDM factory falls back oddly); shipping it fixes some DRM paths.
 - zram `disksize` isn't set at boot on the new build (swap came up 0 until I wrote it from a module).
+- Dead fingerprint blob cleanup: ice has **no fingerprint sensor**, but `proprietary-files.txt` still ships the whole stock stack — `fingerprint.fpc/goodix/silead.default.so`, `libgoodixhwfingerprint.so`, `libvendor.goodix.hardware.biometrics.fingerprint@2.1.so`, `com.fingerprints.extension` jar/xml, and `vendor.silead.hardware.fingerprintext@1.0-service` + its init rc (the silead service actually starts at boot and polls nonexistent hardware). Dropping all of it (plus `android.hardware.biometrics.fingerprint@2.1.vendor` from device.mk) saves RAM and wakeups on a sensor-less device.
 
 ## 4. Known-cosmetic (no action needed, just confirming they're upstream noise)
 
