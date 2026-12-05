@@ -1,0 +1,6 @@
+id=ice_mtkrestore
+name=ice mtkpower Restore (real HAL + patched lib)
+version=v1.0
+versionCode=1
+author=axl
+description=Restores the REAL MediaTek power HAL (mtkpower@1.0 service + power-boost engine) that Jag's stub build removed, alongside the no-op stub. Ships the original service binary, the glue lib and the 3 power XML tables Jag dropped, plus a PATCHED libpowerhal.so whose _waitRsploop spin is tamed with a 10ms usleep between polls (96% CPU bug dead). Boosts return, CPU stays cool. Killswitch: /data/adb/ice_mtkrestore.conf with DISABLE=1. Log: /data/adb/ice_mtkrestore.log.

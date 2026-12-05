@@ -2,6 +2,17 @@
 
 Fix modules for **LineageOS 22.2 unofficial (by Jagatg)** on the Redmi A1+ (`ice`, MT6761).
 
+## ice mtkpower Restore v1.0 — `ice_mtkrestore_v1.zip`
+
+**For Jagatg's new stub build (Dec 2026).** The stub killed the 96% CPU spin but also
+killed the real power-boost engine — this module restores the original
+`mtkpower@1.0` HAL *alongside* the stub, with a patched `libpowerhal.so`
+(10 ms `usleep` in `_waitRsploop` between IPC polls) so boosts return and CPU
+stays near 0%. Ships the complete dropped-dependency closure: service binary,
+glue lib `android.hardware.power-service-mediatek.so`, and the three power XML
+tables. Service runs in its original `mtk_hal_power` SELinux domain via
+`type_transition` (no permissive hacks). Details: `module_mtkrestore/README.md`.
+
 ## ice Fixpack v1.0 — `ice_fixpack_v1.zip`
 
 Flashable Magisk/Kitsune module. Fixes four ROM bugs:

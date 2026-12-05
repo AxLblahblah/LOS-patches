@@ -1,0 +1,35 @@
+# ice_mtkrestore v1.0 - sepolicy for re-spawning the original mtkpower 1.0 service
+#
+# The service binary is magic-mounted at its ORIGINAL vendor path, so exec'ing it
+# fires the standard type_transition into the original mtk_hal_power domain and
+# reuses ALL existing policy for that domain (perfmgr writes, hwservice add,
+# binder). We only need to teach policy about the *transition* from our
+# spawning domains (magisk/su) and about the files the new build no longer ships.
+
+# enter the original HAL domain when spawning the restored service
+type_transition magisk mtk_hal_power_exec process mtk_hal_power
+type_transition su mtk_hal_power_exec process mtk_hal_power
+allow magisk mtk_hal_power:process { transition siginh rlimitinh }
+allow su mtk_hal_power:process { transition siginh rlimitinh }
+
+# exec + entrypoint for the restored binary
+allow magisk mtk_hal_power_exec:file { read open getattr map execute }
+allow su mtk_hal_power_exec:file { read open getattr map execute }
+allow mtk_hal_power mtk_hal_power_exec:file { entrypoint read open getattr map execute }
+
+# relabelling our restored files (magic mount cannot infer labels for files
+# the new build does not ship; service.sh chcons them at boot)
+allow magisk * file relabelfrom
+allow magisk mtk_hal_power_exec:file relabelto
+allow magisk vendor_file:file relabelto
+allow magisk vendor_configs_file:file relabelto
+
+# the HAL reads the restored config tables whatever label they ended up with
+allow mtk_hal_power vendor_configs_file:file { read open getattr map }
+allow mtk_hal_power unlabeled:file { read open getattr map }
+
+# allow ctl.stop of the no-op stub so it cannot win the @1.2/default race
+allow magisk ctl_default_prop property_service set
+allow magisk ctl_vendor_prop property_service set
+allow su ctl_default_prop property_service set
+allow su ctl_vendor_prop property_service set
