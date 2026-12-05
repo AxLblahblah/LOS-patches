@@ -248,3 +248,25 @@ Tuning: edit `THRESH` / `WINDOW` in `service.sh` if it ever misses a wedge
 timestamped log line - if a reset ever happens despite the guard, send
 `guard.log`: that tells us the storm window is shorter than the reaction
 time and by how much.
+
+## ice_gpustorm_guard_v2.zip - kernel-side detection
+
+v1 (logcat/logd-based) never fired: a clean Watchdog reset happened with zero
+"STORM detected" lines in guard.log - the wedge starves or throttles logd
+before the counter trips. v2 moves the sensor below logd: `service.sh` runs
+`dmesg -w` as root and counts the actual kernel-side signature,
+`PVR_K:(Error): <clientpid>-<tid>: BridgedDispatchKM ... (err = ...)`, which
+cannot be throttled by logd and is visible from the exact moment the driver
+starts rejecting a context.
+
+Trigger: 60 kernel-side storm lines from one user-app client PID within 2 s
+(benign system noise is excluded by executable path; the observed wedge storm
+runs at hundreds/sec, so this trips in well under a second). Action identical
+to v1: force-stop + kill the app, notification, guard.log entry, 90 s cooldown.
+
+**Zip md5:** `ee44c74d1aa8939b5d62c0be9744d690`
+
+If v2 also misses a wedge, guard.log vs. boot time tells us the lockup follows
+the storm's first line by less than the read-loop latency - at which point the
+only remaining userspace option is a pre-emptive approach (e.g. watching GED
+boost state) and the real fix is definitively Jag's kernel.
