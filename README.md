@@ -368,7 +368,11 @@ Mount strategy unchanged from v4: late-start bind mount after PM's boot scan;
 installer md5 guard accepts stock, v5-patched, and the old (broken)
 v1-v4-patched APK so upgrades from any state work.
 
-**Zip md5:** `7df28dc5d98608b76272e84f7594f9cf`
+**Zip md5:** `e97f0d1e4cfde36489e238d5183054d9`
+
+**Status: CONFIRMED WORKING ON DEVICE (2026-12-06).** Late mount OK,
+target md5 a1374d5a... seen by system, Developer options opens
+instantly with no VerifyError and no dumpstate-HAL ANR.
 
 Lesson recorded: when zeroing out a DEX method body, NOP-fill the entire
 insns_size - never leave a truncated tail; ART does not skip unreachable code
