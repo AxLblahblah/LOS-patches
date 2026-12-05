@@ -136,3 +136,12 @@ box. Self-built microG APKs will NOT spoof (different signing key by design).
 - **v2 installer fix (versionCode 3):** the md5 guard read the magic-mounted
   path, which is the *v1-patched* jar while upgrading — flash aborted although
   the phone was fine. Guard now accepts original, v1-patched and v2 jars.
+- **v2 confirmed working on-device (2026-12-05):**
+  - 0× `Waited one second for … IVirtualHal/virtual` in full logcat.
+  - `adb shell md5sum /system/framework/services.jar` → `f381ea27…`.
+  - microG Self-Check → **"System spoofs signature" ✓** with official microG
+    APKs (microG Installer Revived).
+- **Note on downloads:** the fixed installer is also shipped as
+  `dist/ice_fpvhal_fix_v2b.zip` (identical bytes, new filename) for cases
+  where the device/downloader keeps serving a stale cached copy of the
+  `v2.zip` URL. Verify the zip md5 (`c37f4113…`) before flashing.
