@@ -71,3 +71,26 @@ free                                    # expect Swap ~937 MB
   `wakeup115/116` avc denials = missing sysfs label on PMIC charger wakeup dirs,
   cosmetic. Keyguard/microgatekeeper/RPMB/keystore2 all healthy; no crash loops,
   no `CANNOT LINK`.
+
+---
+
+## 2026-12-05 update — `ice_fpvhal_fix_v1.zip` (the fingerprint loop, fixed on-device)
+
+- **`dist/ice_fpvhal_fix_v1.zip`** — Magisk module with a **4-byte DEX patch**
+  of the uploaded `services.jar`: `FingerprintService.getDeclaredInstances()` no
+  longer force-appends the `"virtual"` instance (branch at pc 36 flipped from
+  `if-nez` to `goto/16`; DEX SHA-1 + adler32 recomputed, decode-back-verified).
+- Full mechanism now traced **in the actual jar bytecode**: `AuthService` only
+  calls `addAidlSensors`/`addHidlSensors` when their arrays are non-empty → on
+  ice the sensor map ends up as exactly `{"virtual": null}` → the
+  single-sensor shortcut in `filterAvailableHalInstances()` bypasses the
+  `isFingerprintVirtualEnabled()` guard → `getSensorPropForInstance("virtual")`
+  → `waitForService("...IVirtualHal/virtual")` blocks a system_server binder
+  thread forever (native 1 s retry = the observed loop).
+- Why the patch is safe with the user's fingerprint fixpack: empty instance
+  list → `hasSensorConfigurations()==false` → no provider, no HAL lookup at
+  all; the HIDL path uses `waitForDeclaredService` which cannot loop.
+- `customize.sh` md5-guards `services.jar` (`c238e0f0…`) and aborts on any
+  other build; rollback = disable module in Kitsune + reboot.
+- After flash, expect `Before/After:getDeclaredInstances … a.length=0` in
+  logcat and zero `Waited one second for … IVirtualHal/virtual` lines.
