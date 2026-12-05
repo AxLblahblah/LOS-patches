@@ -1,6 +1,6 @@
 id=ice_mtkpulse
 name=ice mtkpower stop-guard (pulse)
-version=v1.1
-versionCode=2
+version=v1.2
+versionCode=3
 author=axl
-description=Makes 'su kill -STOP $(pidof vendor.mediatek.hardware.mtkpower@1.0-service)' safe: pulses the stopped service awake so binder calls never hang. v1.1: tames the spin thread (nice 19 + cpu3) so awake windows cost almost nothing, and hot-reloads /data/adb/ice_mtkpulse.conf every cycle (ACTIVE_MS, CYCLE_MS, TAME) - no reboot needed to tune.
+description=Makes 'su kill -STOP $(pidof vendor.mediatek.hardware.mtkpower@1.0-service)' safe: pulses the stopped service awake so binder calls never hang. v1.2: screen-aware duty cycle (40ms/5000ms when LCD off = 0.8% duty), 4s idle polling, DISABLE killswitch; v1.1: tames the spin thread (nice 19 + cpu3), hot-reloads /data/adb/ice_mtkpulse.conf every cycle (ACTIVE_MS, CYCLE_MS, TAME) - no reboot needed to tune.

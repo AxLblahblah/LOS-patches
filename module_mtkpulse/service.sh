@@ -1,11 +1,23 @@
 #!/system/bin/sh
-# ice mtkpulse v1.1 - pulse-guard + spin-thread taming
+# ice mtkpulse v1.2 - pulse-guard + spin taming + adaptive, screen-aware duty
+#   v1.2 changes (battery):
+#     - IDLE_MS (default 4000): when the service is NOT stopped, we only poll
+#       its state every 4s instead of 2s -> fewer CPU wakeups
+#     - screen-aware pulses: when the LCD backlight is 0 (screen off), pulses
+#       drop to SCREEN_ACTIVE_MS every SCREEN_CYCLE_MS (default 40ms/5000ms =
+#       0.8% duty instead of 10%) -> far less standby burn, deep sleep kept
+#     - DISABLE=1 in conf stops the loop entirely (killswitch without uninstall)
+#   Everything stays hot-reloadable via /data/adb/ice_mtkpulse.conf
 LOG=/data/adb/ice_mtkpulse.log
 CONF=/data/adb/ice_mtkpulse.conf
 ACTIVE_MS=100
 CYCLE_MS=1000
+IDLE_MS=4000
+SCREEN_ACTIVE_MS=40
+SCREEN_CYCLE_MS=5000
 TAME=1
-echo "$(date) ice_mtkpulse v1.1 start (defaults: active=${ACTIVE_MS}ms cycle=${CYCLE_MS}ms)" > $LOG
+DISABLE=0
+echo "$(date) ice_mtkpulse v1.2 start (active=${ACTIVE_MS}ms cycle=${CYCLE_MS}ms idle=${IDLE_MS}ms screen=${SCREEN_ACTIVE_MS}ms/${SCREEN_CYCLE_MS}ms)" > $LOG
 
 (
   magiskpolicy --live \
@@ -26,8 +38,14 @@ echo "$(date) ice_mtkpulse v1.1 start (defaults: active=${ACTIVE_MS}ms cycle=${C
       && echo "$(date) tamed spin thread tid=$TID (utime=$TU): nice 19 + cpu3" >> $LOG
   }
 
+  screenoff() {
+    B=$(cat /sys/class/leds/lcd-backlight/brightness 2>/dev/null)
+    [ -n "$B" ] && [ "$B" = "0" ]
+  }
+
   while :; do
     [ -r "$CONF" ] && . "$CONF"
+    [ "$DISABLE" = "1" ] && { sleep 30; continue; }
     P=$(pidof vendor.mediatek.hardware.mtkpower@1.0-service)
     if [ -z "$P" ]; then sleep 5; continue; fi
     if [ "$TAME" = "1" ] && [ "$P" != "$TAMED_PID" ]; then
@@ -36,11 +54,19 @@ echo "$(date) ice_mtkpulse v1.1 start (defaults: active=${ACTIVE_MS}ms cycle=${C
       TAMED_PID=$P
     fi
     ST=$(awk '{print $3}' /proc/$P/stat 2>/dev/null)
-    if [ "$ST" != "T" ]; then sleep 2; continue; fi
+    if [ "$ST" != "T" ]; then
+      sleep "$(awk "BEGIN{print $IDLE_MS/1000}")"
+      continue
+    fi
+    if screenoff; then
+      A=$SCREEN_ACTIVE_MS; C=$SCREEN_CYCLE_MS
+    else
+      A=$ACTIVE_MS; C=$CYCLE_MS
+    fi
     kill -CONT $P 2>>$LOG
-    sleep "$(awk "BEGIN{print $ACTIVE_MS/1000}")"
+    sleep "$(awk "BEGIN{print $A/1000}")"
     kill -STOP $P 2>>$LOG
-    R=$((CYCLE_MS - ACTIVE_MS))
+    R=$((C - A))
     [ "$R" -lt 50 ] && R=50
     sleep "$(awk "BEGIN{print $R/1000}")"
   done

@@ -38,3 +38,15 @@ free                                    # expect Swap ~937 MB
 
 ### Source
 `module/` contains the unpacked module; the zip is built from it.
+
+---
+
+## 2026-12-05 update — mtkpulse v1.2 + mtkpowerfix v2.0
+
+- **`ice_mtkpulse_v1.2.zip`** — battery rewrite: screen-aware duty cycle
+  (40 ms/5000 ms pulses when the LCD is off = 0.8% duty instead of 10%),
+  4 s idle polling, `DISABLE=1` killswitch in `/data/adb/ice_mtkpulse.conf`.
+- **`ice_mtkpowerfix_v2.zip`** — the *corrected* `_waitRsploop` patch (v1 was
+  misencoded and never took effect; v2 is decode-back-verified: loop-head BL to
+  a 10 ms `usleep` thunk in a code cave). If it works: service at ~0% CPU,
+  fully alive, no STOP workflow, no mtkpulse — best battery + full boosts.
