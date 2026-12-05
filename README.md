@@ -295,3 +295,27 @@ real path through the link. Same patched APK, same dual-md5 guard.
 
 Post-flash verification: `md5sum /system_ext/priv-app/Settings/Settings.apk`
 must read 69629e6e... (the symlink resolves through the mount).
+
+## ice_devopts_fix_v3.zip - direct bind mount, magic mount not used at all
+
+v2's symlink theory was disproven on-device: /system_ext is a real directory
+(drwxr-xr-x), not a symlink. So why did Magisk silently skip v1's top-level
+system_ext/ dir on Kitsune 30.7? Rather than reverse-engineer that, v3 removes
+the dependency: the module has **no system*/ tree** - just Settings.apk at the
+module root plus a post-fs-data.sh that:
+
+1. md5-guards the target (stock 79d3aa60... / patched 69629e6e...),
+2. copies the target's SELinux label onto the patched file (ls -Z | chcon),
+3. `mount -o bind` the patched APK over /system_ext/priv-app/Settings/Settings.apk,
+4. logs every step to mount.log in the module folder.
+
+Runs in the global mount namespace via Magisk's post-fs-data stage (proven
+working on this device by ice_fixpack). Unmount = remove/disable module +
+reboot.
+
+**Zip md5:** `75ec6dff95fcd2e49786977a4d621548`
+**Patched APK md5 (unchanged):** `69629e6e5e5a1afe1d10efe0509b24c8`
+
+Verify after flash + reboot:
+`su -c 'cat /data/adb/modules/ice_devopts_fix/mount.log'` -> "bind-mount OK",
+`md5sum /system_ext/priv-app/Settings/Settings.apk` -> 69629e6e...
