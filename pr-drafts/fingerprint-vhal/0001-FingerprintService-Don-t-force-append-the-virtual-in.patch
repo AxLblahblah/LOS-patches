@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: axl <axl@users.noreply.github.com>
+Subject: [PATCH] FingerprintService: don't force-append the "virtual" instance
+
+getDeclaredInstances() unconditionally appends the "virtual" instance to
+the declared IFingerprint instances (needed only for the emulator-style
+virtual HAL that lives in system_ext). On real devices without the
+virtual HAL and without a fingerprint sensor, this creates a provider for
+instance "virtual" whose connect path does
+ServiceManager.waitForService("...fingerprint.virtualhal.IVirtualHal/virtual")
+every second, forever:
+
+    W ServiceManagerCppClient: Waited one second for
+      android.hardware.biometrics.fingerprint.virtualhal.IVirtualHal/virtual
+    W libc: Unable to set property "ctl.interface_start" to
+      "aidl/...IVirtualHal/virtual": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+i.e. a binder + handler + property-set wake every second, 24/7, plus log
+spam, on any fingerprint-less device.
+
+Only append "virtual" when the device actually declares the fingerprint
+feature (the virtual HAL is a fingerprint-feature provider, so devices
+with FEATURE_FINGERPRINT keep their CTS/test behavior unchanged).
+
+Test: on Redmi A1+ (ice, no fingerprint sensor), the 1 Hz retry loop in
+logcat disappears after this change; no other biometric behavior change.
+---
+--- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
++++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
+@@ -1137,10 +1137,14 @@
+         String[] a = ServiceManager.getDeclaredInstances(IFingerprint.DESCRIPTOR);
+         Slog.i(TAG, "Before:getDeclaredInstances: IFingerprint instance found, a.length="
+                 + a.length);
+-        if (!ArrayUtils.contains(a, "virtual")) {
+-            // Now, the virtual hal is registered with IVirtualHal interface and it is also
+-            //   moved from vendor to system_ext partition without a device manifest. So
+-            //   if the old vhal is not declared, add here.
++        if (!ArrayUtils.contains(a, "virtual")
++                && getContext().getPackageManager().hasSystemFeature(
++                        PackageManager.FEATURE_FINGERPRINT)) {
++            // The virtual HAL is for testing/CTS only. Devices without the
++            // fingerprint feature have no virtual HAL, and force-appending the
++            // instance makes system_server waitForService() on
++            // ...fingerprint.virtualhal.IVirtualHal/virtual once per second,
++            // forever.
+             a = ArrayUtils.appendElement(String.class, a, "virtual");
+         }
+         Slog.i(TAG, "After:getDeclaredInstances: a.length=" + a.length);
+-- 
+2.47.1
+

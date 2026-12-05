@@ -18,11 +18,16 @@ Root cause is in frameworks/base, not the device tree: `FingerprintService.getDe
 2. `FingerprintSensorConfigurations.getIFingerprint()` sees `"virtual"` in the fqName and calls `ServiceManager.waitForService("android.hardware.biometrics.fingerprint.virtualhal.IVirtualHal/virtual")`
 3. That blocks 1 s, then libbinder tries `ctl.interface_start=aidl/...` → init has no service with that `interface aidl ...` line → `PROP_ERROR_HANDLE_CONTROL_MESSAGE` → repeat
 
-**Suggested one-liner** (in `services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java`): only append `"virtual"` when the device actually has the feature, e.g.
+**Suggested one-liner** (in `services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java`): only append `"virtual"` when the device actually has the feature. Ready-made, apply-tested patch:
+
+- https://github.com/AxLblahblah/LOS-patches/raw/main/pr-drafts/fingerprint-vhal/0001-FingerprintService-Don-t-force-append-the-virtual-in.patch
+
+(verified with `git apply --check` against upstream `FingerprintService.java`; the inline change is:)
 
 ```java
 if (!ArrayUtils.contains(a, "virtual")
-        && mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)) {
+        && getContext().getPackageManager().hasSystemFeature(
+                PackageManager.FEATURE_FINGERPRINT)) {
     a = ArrayUtils.appendElement(String.class, a, "virtual");
 }
 ```
