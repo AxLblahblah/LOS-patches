@@ -220,3 +220,31 @@ different launcher. LocalSend is a bystander (was merely in recents).
 **Upstream note for Jag:** added as section 5 (dumpstate HAL) + section 6 (PVR
 wedge) in `pr-drafts/message2-jagatg.md`. No user-side module for this one - it's
 a kernel driver bug; the workaround is behavioral.
+
+## ice_gpustorm_guard_v1.zip - reboot-prevention for the GPU wedge
+
+Since the PVR/SGX bug is compiled into the kernel, no module can fix the root
+cause - but the bus lockup is preceded by a long, machine-detectable window:
+the poisoned app's 4-thread retry storm of IMGSRV "errno 22" bridge-call
+failures (hundreds/sec) plus GED pinning the GPU at max opp.
+
+**dist/ice_gpustorm_guard_v1.zip** (md5 `8d0dcaa8ce53ac15e0d1f89165e85195`)
+installs a late-start service that tails `logcat -s IMGSRV:E` and:
+
+- ignores system/vendor processes (surfaceflinger & friends spam these calls
+  benignly all day),
+- counts errno-22 failures per user-app PID; 120+ within 4 s from one PID =
+  poisoned GPU context,
+- immediately `am force-stop`s that app (threads die, storm ends, kernel
+  never locks up), posts a notification, and logs to
+  `/data/adb/modules/ice_gpustorm_guard/guard.log`,
+- 90 s per-package cooldown so it can't flap.
+
+Cost: one logcat reader, ~zero battery. Loss: the offending app's state at
+intervention time (home screen reloads) vs. a full watchdog reset.
+
+Tuning: edit `THRESH` / `WINDOW` in `service.sh` if it ever misses a wedge
+(lower them) or false-triggers (raise them). Every intervention has a
+timestamped log line - if a reset ever happens despite the guard, send
+`guard.log`: that tells us the storm window is shorter than the reaction
+time and by how much.
