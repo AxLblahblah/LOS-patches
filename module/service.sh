@@ -120,7 +120,7 @@ echo "$(date) fixpack service.sh start" > $LOG
     DSZ=$(cat /sys/block/zram0/disksize 2>/dev/null)
     if [ -z "$DSZ" ] || [ "$DSZ" = "0" ]; then
       echo "$(date) zram rescue: setting disksize" >> $LOG
-      echo 3221225472 > /sys/block/zram0/disksize 2>> $LOG
+      echo 1006632960 > /sys/block/zram0/disksize 2>> $LOG
       sleep 1
     fi
     ls -l /dev/block/zram0 >> $LOG 2>&1
